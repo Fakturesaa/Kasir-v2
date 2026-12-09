@@ -267,6 +267,12 @@ class AppDatabase extends _$AppDatabase {
       if (!tables.containsAll(['products', 'transactions', 'store_settings'])) {
         throw StateError('File bukan backup database POS yang valid');
       }
+      final triggers = validationDatabase.select(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger'",
+      );
+      if (triggers.isNotEmpty) {
+        throw StateError('Backup berisi trigger database yang tidak dikenal');
+      }
     } finally {
       validationDatabase.close();
     }

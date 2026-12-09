@@ -87,3 +87,52 @@ Status: item #1 (pagination/filter SQL), item #2 (CI, README, metadata Windows),
 2. Lanjut item #4–#5 pada daftar "Pekerjaan yang masih terbuka".
 3. Jangan sentuh/commit `skills/`, `_demo_build/`, `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`, `_dist/` (berisi ZIP build portabel untuk review).
 
+## Update progres audit — 9 Desember 2026 (setelah push schema 14)
+
+Status Git telah diverifikasi: branch `fix/release-audit` dan
+`origin/fix/release-audit` sama-sama menunjuk `54ba126`. Catatan lama di atas yang
+menyebut item #3 masih belum di-commit sudah tidak berlaku. Commit terpisah yang
+sudah ada di branch:
+
+- `26559c1` — pagination/filter SQL.
+- `5bb5865` — CI, README, metadata Windows, dan migrasi database lama.
+- `54ba126` — lockout admin persisten.
+
+### Item #4 — audit dependensi, keamanan, aksesibilitas
+
+- OSV query pada 120 paket Pub ter-resolve tidak mengembalikan advisori. SDK Dart
+  3.12.2 yang terpasang tidak menyediakan `dart pub audit`; hasil OSV bukan bukti
+  bahwa semua risiko supply-chain sudah tertutup. Tidak ada upgrade massal.
+- Work factor PBKDF2 saat ini 310.000; komentar implementasi mencatat ini sebagai
+  kompromi terukur di bawah rekomendasi OWASP 600.000. Perlu penerimaan risiko/
+  keputusan pemilik sebelum rilis.
+- Perubahan working tree menambahkan validasi batas kerja hash password, menyamakan
+  pesan login gagal agar tidak membocorkan jumlah percobaan/lock akun, dan
+  menyeimbangkan biaya hash untuk format hash lama serta username tak dikenal.
+- Tes kontras menemukan ikon sidebar dashboard berkontras 2.10:1 terhadap latar
+  (di bawah 3:1); warna ikon diperbaiki. Material lokal juga ditambahkan agar
+  latar sidebar tidak menutupi efek fokus/ink ListTile.
+- Tes widget kontras dan target interaksi untuk POS, dialog admin, serta sidebar
+  lulus. Keyboard, NVDA/screen reader, forced colors, dan zoom pada runtime Windows
+  belum diuji manual; tidak tersedia NVDA/Accessibility Insights pada environment
+  ini.
+- Perubahan kode item #4 dipisah ke commit `aca2e54` (dependensi), `cfca2cd`
+  (keamanan), dan `eced473` (aksesibilitas); ketiganya sudah dipush.
+- Dokumentasi README/persyaratan distribusi juga sudah dipush dalam `8ce7bfc`.
+- Format bersih, `flutter analyze` tanpa masalah, 60 tes lulus, dan build Windows
+  release berhasil. Verifikasi aksesibilitas manual Windows tetap terbuka.
+
+### Item #5 — persyaratan distribusi
+
+- Rincian kondisi dan bukti yang dibutuhkan tercatat di `RELEASE_REQUIREMENTS.md`.
+- Masih perlu keputusan pemilik tentang identitas legal penerbit, sertifikat,
+  installer/update, yurisdiksi serta kebijakan legal, kanal dukungan, dan solusi
+  backup di luar perangkat. Item ini belum dapat dinyatakan selesai sebelum
+  keputusan dan verifikasi eksternal tersedia.
+- Artefak CI tetap ZIP portabel untuk review, unsigned; bukan installer atau
+  distribusi publik.
+
+Jangan menyatakan aplikasi siap rilis. Pertahankan perubahan/untracked yang sudah
+ada; khususnya jangan menyentuh `skills/`, `_demo_build/`, `_dist/`, atau
+`MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`.
+

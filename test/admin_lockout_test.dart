@@ -165,8 +165,10 @@ void main() {
     await _submitLogin(tester, username: 'admin', password: 'salah');
     await _pumpUntil(
       tester,
-      () =>
-          find.textContaining('Terlalu banyak percobaan').evaluate().isNotEmpty,
+      () => find
+          .textContaining('sudah mencapai batas percobaan')
+          .evaluate()
+          .isNotEmpty,
     );
     expect(dialogResult, isNull);
     expect(find.text('Login Admin'), findsOneWidget);
@@ -181,8 +183,10 @@ void main() {
     await _submitLogin(tester, username: 'admin', password: 'password123');
     await _pumpUntil(
       tester,
-      () =>
-          find.textContaining('Terlalu banyak percobaan').evaluate().isNotEmpty,
+      () => find
+          .textContaining('sudah mencapai batas percobaan')
+          .evaluate()
+          .isNotEmpty,
     );
     expect(
       dialogResult,
@@ -190,5 +194,55 @@ void main() {
       reason: 'password yang benar tidak boleh lolos selama lockout aktif',
     );
     expect(find.text('Login Admin'), findsOneWidget);
+  });
+
+  testWidgets('invalid login feedback does not reveal account existence', (
+    tester,
+  ) async {
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    await _insertLegacyAccount(database);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showDialog<bool>(
+                    context: context,
+                    builder: (_) => const AdminLoginDialog(),
+                  ),
+                  child: const Text('Open admin'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await _openDialog(tester);
+    await _submitLogin(tester, username: 'admin', password: 'wrong');
+    await _pumpUntil(
+      tester,
+      () => find
+          .textContaining('Username atau password tidak sesuai')
+          .evaluate()
+          .isNotEmpty,
+    );
+
+    expect(
+      find.text(
+        'Username atau password tidak sesuai. Jika sudah mencapai batas '
+        'percobaan, tunggu 5 menit sebelum mencoba lagi.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 }

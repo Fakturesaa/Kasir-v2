@@ -36,4 +36,28 @@ void main() {
 
     await expectLater(AppDatabase.validateBackup(backup), throwsA(anything));
   });
+
+  test('rejects a backup that hides database triggers', () async {
+    final directory = await Directory.systemTemp.createTemp('kasir-backup-');
+    final backup = File(p.join(directory.path, 'trigger.sqlite'));
+    final database = AppDatabase.forTesting(NativeDatabase(backup));
+    var closed = false;
+    addTearDown(() async {
+      if (!closed) await database.close();
+      await directory.delete(recursive: true);
+    });
+
+    await database.seedInitialData();
+    await database.customStatement(
+      'CREATE TRIGGER hidden_change AFTER INSERT ON products '
+      'BEGIN UPDATE products SET stock = stock; END',
+    );
+    await database.close();
+    closed = true;
+
+    await expectLater(
+      AppDatabase.validateBackup(backup),
+      throwsA(isA<StateError>()),
+    );
+  });
 }
