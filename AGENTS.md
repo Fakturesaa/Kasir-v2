@@ -34,7 +34,7 @@ Artefak build dibuat di `build\windows\x64\runner\Release\flutter_pos.exe`. Buil
 
 1. Batasi query dan tambahkan pagination/filter SQL untuk riwayat penjualan, pengeluaran, pembelian supplier, dan laporan. Jangan menghilangkan akses ke data historis atau mengubah makna total laporan/ekspor.
 2. Tambahkan CI untuk format, analyze, test, dan build Windows; perbarui README serta metadata produk Windows yang masih memakai identitas template.
-3. Tinjau lockout admin yang saat ini dapat direset saat dialog ditutup.
+3. ~~Tinjau lockout admin yang saat ini dapat direset saat dialog ditutup.~~ Selesai: lihat "Item #3" di bawah (schema 14).
 4. Lakukan audit advisori dependensi, keamanan, dan aksesibilitas runtime pada Windows (keyboard, screen reader, kontras).
 5. Catat dan selesaikan persyaratan distribusi eksternal: identitas penerbit, sertifikat code-signing, installer dan mekanisme update, kebijakan privasi/ketentuan jual, dukungan, serta backup di luar perangkat.
 
@@ -42,14 +42,14 @@ Jangan mengklaim aplikasi siap rilis sebelum verifikasi dan blocker tersebut dit
 
 ## Update progres (lanjutan sesi) — 9 Desember 2026
 
-Status: item #1 (pagination/filter SQL) dan item #2 (CI, README, metadata Windows) **selesai dan terverifikasi** di working tree, **belum di-commit**. Jangan commit/push ke `main`.
+Status: item #1 (pagination/filter SQL), item #2 (CI, README, metadata Windows), dan item #3 (lockout admin persisten) **selesai dan terverifikasi**. Item #1 dan #2 sudah di-commit dan dipush ke `origin/fix/release-audit`; item #3 masih di working tree, belum di-commit. Jangan commit/push ke `main`.
 
-### Verifikasi terakhir (setelah item #1 + #2)
+### Verifikasi terakhir (setelah item #3)
 
 - `dart format --output=none --set-exit-if-changed lib test` → bersih
 - `flutter analyze` → No issues found
-- `flutter test` → 39 test lulus (11 test pagination/filter + 4 test migrasi database + test lama)
-- `flutter build windows --release` → sukses (135 detik)
+- `flutter test` → 44 test lulus (11 pagination, 4 migrasi DB, 4 migrasi v12→v14, 5 lockout admin, sisanya test lama)
+- `flutter build windows --release` → sukses (120 detik)
 
 ### Item #1 — pagination/filter SQL
 
@@ -73,10 +73,17 @@ Status: item #1 (pagination/filter SQL) dan item #2 (CI, README, metadata Window
 - Metadata produk: `windows/runner/Runner.rc` → CompanyName `Kasir V2`, ProductName/FileDescription `Kasir POS`, LegalCopyright `Kasir V2`; judul jendela di `windows/runner/main.cpp` → `Kasir POS`; `pubspec.yaml` deskripsi diperbarui. Nama binary tetap `flutter_pos.exe`.
 - Migrasi data otomatis: `migrateLegacyDatabase` di `lib/core/database/app_database.dart` menyalin `%APPDATA%\com.example\flutter_pos\kasir_local.sqlite` (+ `-wal`/`-shm`) ke `%APPDATA%\Kasir V2\Kasir POS\` bila database baru belum ada; folder lama dibiarkan. Test: `test/database_migration_test.dart` (4 test).
 
+### Item #3 — lockout admin persisten
+
+- Masalah: `failedAttempts`/`lockedUntil` dulu hanya state widget `AdminLoginDialog`, jadi menutup dialog mereset penghitung dan penyerang bisa mencoba 5 password per dialog.
+- Perbaikan: schema 14 menambah kolom `failed_attempts` (int, default 0) dan `locked_until` (datetime nullable) di `admin_accounts`; migrasi `if (from < 14)` menambah kedua kolom.
+- Method DB baru di `lib/core/database/app_database.dart`: `adminLockedUntil(username)` (mengembalikan lock aktif dan membersihkan lock yang sudah kedaluwarsa), `registerFailedAdminLogin(username)` (increment atomik dalam transaksi; percobaan ke-5 memasang lock 5 menit dan mereset penghitung), `clearAdminLoginFailures(username)` (dipanggil setelah login sukses).
+- `lib/features/authentication/presentation/admin_login_dialog.dart`: tidak lagi menyimpan state lockout di widget; cek lock dari DB sebelum verifikasi password, catat kegagalan ke DB, reset saat sukses. Password yang benar tetap ditolak selama lock aktif.
+- Test: `test/admin_lockout_test.dart` (5 test) mencakup ambang 5 percobaan, pembersihan lock kedaluwarsa, reset setelah sukses, username tak dikenal, dan regresi "lockout bertahan setelah dialog ditutup lalu dibuka lagi". `test/database_reset_migration_test.dart` kini juga memverifikasi kolom baru pada upgrade v12→v14.
+
 ### Langkah berikutnya
 
-1. Commit perubahan item #1 dan #2 di branch `fix/release-audit` (user minta commit per perubahan; tunggu instruksi/konfirmasi). Jangan commit `main`.
-2. Workflow CI baru aktif di GitHub setelah `.github/workflows/windows-ci.yml` dipush.
-3. Lanjut item #3–#5 pada daftar "Pekerjaan yang masih terbuka".
-4. Jangan sentuh/commit `skills/`, `_demo_build/`, `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`, `_dist/` (berisi ZIP build portabel untuk review).
+1. Commit item #3 di branch `fix/release-audit` (user minta commit per perubahan; tunggu instruksi/konfirmasi). Jangan commit `main`.
+2. Lanjut item #4–#5 pada daftar "Pekerjaan yang masih terbuka".
+3. Jangan sentuh/commit `skills/`, `_demo_build/`, `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`, `_dist/` (berisi ZIP build portabel untuk review).
 

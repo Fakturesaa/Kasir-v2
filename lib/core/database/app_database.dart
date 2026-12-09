@@ -69,6 +69,8 @@ class AdminAccounts extends Table {
   TextColumn get username => text().unique()();
   TextColumn get passwordHash => text()();
   TextColumn get passwordSalt => text()();
+  IntColumn get failedAttempts => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lockedUntil => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -222,7 +224,7 @@ class Expenses extends Table {
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  static const schemaVersionNumber = 13;
+  static const schemaVersionNumber = 14;
 
   AppDatabase() : super(_openConnection());
 
@@ -1232,6 +1234,82 @@ class AppDatabase extends _$AppDatabase {
     if (deleted == 0) throw StateError('Pengeluaran tidak ditemukan');
   }
 
+  /// Returns the active lockout end for [username], if any.
+  ///
+  /// An expired lockout is cleared here so the next login starts with a fresh
+  /// attempt counter. Lockout state lives in the database so closing the login
+  /// dialog (or restarting the app) does not reset it.
+  Future<DateTime?> adminLockedUntil(String username) async {
+    final account = await (select(
+      adminAccounts,
+    )..where((row) => row.username.equals(username))).getSingleOrNull();
+    final lockedUntil = account?.lockedUntil;
+    if (account == null || lockedUntil == null) return null;
+    if (DateTime.now().isBefore(lockedUntil)) return lockedUntil;
+    await (update(
+      adminAccounts,
+    )..where((row) => row.id.equals(account.id))).write(
+      const AdminAccountsCompanion(
+        failedAttempts: Value(0),
+        lockedUntil: Value(null),
+      ),
+    );
+    return null;
+  }
+
+  /// Records a failed admin login for [username].
+  ///
+  /// Returns the stored state after the update: [failedAttempts] resets to 0
+  /// when [lockedUntil] is set. Unknown usernames are not throttled because
+  /// there is no account to protect.
+  Future<({int failedAttempts, DateTime? lockedUntil})>
+  registerFailedAdminLogin(String username) {
+    return transaction(() async {
+      final account = await (select(
+        adminAccounts,
+      )..where((row) => row.username.equals(username))).getSingleOrNull();
+      if (account == null) {
+        return (failedAttempts: 0, lockedUntil: null);
+      }
+      final now = DateTime.now();
+      var attempts = account.failedAttempts;
+      var lockedUntil = account.lockedUntil;
+      if (lockedUntil != null && !now.isBefore(lockedUntil)) {
+        attempts = 0;
+        lockedUntil = null;
+      }
+      if (lockedUntil != null) {
+        return (failedAttempts: attempts, lockedUntil: lockedUntil);
+      }
+      attempts++;
+      if (attempts >= 5) {
+        attempts = 0;
+        lockedUntil = now.add(const Duration(minutes: 5));
+      }
+      await (update(
+        adminAccounts,
+      )..where((row) => row.id.equals(account.id))).write(
+        AdminAccountsCompanion(
+          failedAttempts: Value(attempts),
+          lockedUntil: Value(lockedUntil),
+        ),
+      );
+      return (failedAttempts: attempts, lockedUntil: lockedUntil);
+    });
+  }
+
+  /// Resets the failed login counter after a successful admin login.
+  Future<void> clearAdminLoginFailures(String username) async {
+    await (update(
+      adminAccounts,
+    )..where((row) => row.username.equals(username))).write(
+      const AdminAccountsCompanion(
+        failedAttempts: Value(0),
+        lockedUntil: Value(null),
+      ),
+    );
+  }
+
   @override
   int get schemaVersion => schemaVersionNumber;
 
@@ -1321,6 +1399,10 @@ class AppDatabase extends _$AppDatabase {
             FROM purchases
             WHERE status = 'DITERIMA' AND paid_amount > total
           ''');
+        }
+        if (from < 14) {
+          await m.addColumn(adminAccounts, adminAccounts.failedAttempts);
+          await m.addColumn(adminAccounts, adminAccounts.lockedUntil);
         }
       },
     );

@@ -18,7 +18,9 @@ SQLite lokal. Semua data disimpan di perangkat, tidak memerlukan server atau kon
 - **Pengeluaran**: pencatatan biaya operasional per kategori.
 - **Laporan**: ringkasan periode, penjualan per kategori, laba kotor, produk terlaris, ekspor
   CSV/Excel dan cetak PDF.
-- **Keamanan dasar**: akun admin dengan password, lockout setelah percobaan login gagal.
+- **Keamanan dasar**: akun admin dengan password (PBKDF2) dan lockout 5 menit setelah 5 percobaan
+  login gagal; status lockout disimpan di database sehingga menutup dialog atau memulai ulang
+  aplikasi tidak meresetnya.
 - **Backup & restore**: backup memakai snapshot SQLite konsisten (`VACUUM INTO`), file backup
   divalidasi sebelum dipulihkan.
 
@@ -106,7 +108,8 @@ Aplikasi **belum siap untuk distribusi publik**. Yang masih terbuka:
    dikerjakan di branch `fix/release-audit` (menunggu commit/merge).
 2. CI Windows, README, dan metadata produk Windows: sudah tersedia (CI aktif setelah workflow
    dipush; metadata produk memakai `Kasir V2` / `Kasir POS` dengan migrasi database lama otomatis).
-3. Tinjauan lockout admin.
+3. Lockout admin: sudah dipersist ke database (schema 14). Menutup dialog atau memulai ulang
+   aplikasi tidak mereset penghitung percobaan gagal.
 4. Audit advisori dependensi, keamanan, dan aksesibilitas (keyboard, screen reader, kontras).
 5. Persyaratan distribusi: identitas penerbit final, sertifikat code-signing, installer dan
    mekanisme update, kebijakan privasi/ketentuan jual, dukungan pengguna, serta backup di luar
