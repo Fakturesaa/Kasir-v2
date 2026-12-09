@@ -116,8 +116,9 @@ sudah ada di branch:
   lulus. Keyboard, NVDA/screen reader, forced colors, dan zoom pada runtime Windows
   belum diuji manual; tidak tersedia NVDA/Accessibility Insights pada environment
   ini.
-- Perubahan kode item #4 sudah dipisah ke commit lokal `aca2e54` (dependensi),
-  `cfca2cd` (keamanan), dan `eced473` (aksesibilitas). Ketiganya belum dipush.
+- Perubahan kode item #4 dipisah ke commit `aca2e54` (dependensi), `cfca2cd`
+  (keamanan), dan `eced473` (aksesibilitas); ketiganya sudah dipush.
+- Dokumentasi README/persyaratan distribusi juga sudah dipush dalam `8ce7bfc`.
 - Format bersih, `flutter analyze` tanpa masalah, 60 tes lulus, dan build Windows
   release berhasil. Verifikasi aksesibilitas manual Windows tetap terbuka.
 
