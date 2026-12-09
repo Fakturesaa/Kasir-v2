@@ -438,6 +438,293 @@ class AppDatabase extends _$AppDatabase {
     heldTransactions,
   )..where((tbl) => tbl.id.equals(heldSaleId))).go();
 
+  DateTime _startOfDay(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  Expression<bool> _dateRangeExpr(
+    GeneratedColumn<DateTime> column, {
+    DateTime? start,
+    DateTime? endExclusive,
+  }) {
+    Expression<bool>? expr;
+    if (start != null) {
+      expr = column.isBiggerOrEqualValue(start);
+    }
+    if (endExclusive != null) {
+      final endExpr = column.isSmallerThanValue(endExclusive);
+      expr = expr == null ? endExpr : (expr & endExpr);
+    }
+    return expr ?? const Constant<bool>(true);
+  }
+
+  Future<List<Transaction>> listTransactionsPage({
+    DateTime? start,
+    DateTime? endExclusive,
+    String? status,
+    String? paymentMethod,
+    String? query,
+    int limit = 50,
+    int offset = 0,
+  }) {
+    final q = select(transactions)
+      ..where((tbl) {
+        Expression<bool> expr = _dateRangeExpr(
+          tbl.createdAt,
+          start: start == null ? null : _startOfDay(start),
+          endExclusive: endExclusive,
+        );
+        if (status != null && status.isNotEmpty) {
+          expr = expr & tbl.status.equals(status);
+        }
+        if (paymentMethod != null && paymentMethod.isNotEmpty) {
+          expr = expr & tbl.paymentMethod.equals(paymentMethod);
+        }
+        if (query != null && query.trim().isNotEmpty) {
+          final like = '%${query.trim()}%';
+          expr =
+              expr & (tbl.transactionNumber.like(like) | tbl.note.like(like));
+        }
+        return expr;
+      })
+      ..orderBy([(tbl) => OrderingTerm.desc(tbl.createdAt)])
+      ..limit(limit, offset: offset);
+    return q.get();
+  }
+
+  Future<int> countTransactions({
+    DateTime? start,
+    DateTime? endExclusive,
+    String? status,
+    String? paymentMethod,
+    String? query,
+  }) async {
+    final countExpr = transactions.id.count();
+    final q = selectOnly(transactions)
+      ..addColumns([countExpr])
+      ..where(
+        _dateRangeExpr(
+              transactions.createdAt,
+              start: start == null ? null : _startOfDay(start),
+              endExclusive: endExclusive,
+            ) &
+            ((status == null || status.isEmpty)
+                ? const Constant<bool>(true)
+                : transactions.status.equals(status)) &
+            ((paymentMethod == null || paymentMethod.isEmpty)
+                ? const Constant<bool>(true)
+                : transactions.paymentMethod.equals(paymentMethod)) &
+            ((query == null || query.trim().isEmpty)
+                ? const Constant<bool>(true)
+                : (transactions.transactionNumber.like('%${query.trim()}%') |
+                      transactions.note.like('%${query.trim()}%'))),
+      );
+    final row = await q.getSingle();
+    return row.read(countExpr) ?? 0;
+  }
+
+  Future<List<Expense>> listExpensesPage({
+    DateTime? start,
+    DateTime? endExclusive,
+    String? category,
+    String? query,
+    int limit = 50,
+    int offset = 0,
+  }) {
+    final q = select(expenses)
+      ..where((tbl) {
+        Expression<bool> expr = _dateRangeExpr(
+          tbl.createdAt,
+          start: start == null ? null : _startOfDay(start),
+          endExclusive: endExclusive,
+        );
+        if (category != null && category.isNotEmpty) {
+          expr = expr & tbl.category.equals(category);
+        }
+        if (query != null && query.trim().isNotEmpty) {
+          final like = '%${query.trim()}%';
+          expr = expr & (tbl.description.like(like) | tbl.note.like(like));
+        }
+        return expr;
+      })
+      ..orderBy([(tbl) => OrderingTerm.desc(tbl.createdAt)])
+      ..limit(limit, offset: offset);
+    return q.get();
+  }
+
+  Future<int> countExpenses({
+    DateTime? start,
+    DateTime? endExclusive,
+    String? category,
+    String? query,
+  }) async {
+    final countExpr = expenses.id.count();
+    final q = selectOnly(expenses)
+      ..addColumns([countExpr])
+      ..where(
+        _dateRangeExpr(
+              expenses.createdAt,
+              start: start == null ? null : _startOfDay(start),
+              endExclusive: endExclusive,
+            ) &
+            ((category == null || category.isEmpty)
+                ? const Constant<bool>(true)
+                : expenses.category.equals(category)) &
+            ((query == null || query.trim().isEmpty)
+                ? const Constant<bool>(true)
+                : (expenses.description.like('%${query.trim()}%') |
+                      expenses.note.like('%${query.trim()}%'))),
+      );
+    final row = await q.getSingle();
+    return row.read(countExpr) ?? 0;
+  }
+
+  Future<int> sumExpenses({DateTime? start, DateTime? endExclusive}) async {
+    final sumExpr = expenses.amount.sum();
+    final q = selectOnly(expenses)
+      ..addColumns([sumExpr])
+      ..where(
+        _dateRangeExpr(
+          expenses.createdAt,
+          start: start == null ? null : _startOfDay(start),
+          endExclusive: endExclusive,
+        ),
+      );
+    final row = await q.getSingle();
+    return row.read(sumExpr) ?? 0;
+  }
+
+  Future<List<String>> listExpenseCategories() async {
+    final q = selectOnly(expenses, distinct: true)
+      ..addColumns([expenses.category])
+      ..orderBy([OrderingTerm.asc(expenses.category)]);
+    final rows = await q.get();
+    return rows
+        .map((row) => row.read(expenses.category))
+        .whereType<String>()
+        .toList();
+  }
+
+  Future<List<Purchase>> listPurchasesPage({
+    DateTime? start,
+    DateTime? endExclusive,
+    String? status,
+    int? supplierId,
+    int limit = 50,
+    int offset = 0,
+  }) {
+    final q = select(purchases)
+      ..where((tbl) {
+        Expression<bool> expr = _dateRangeExpr(
+          tbl.createdAt,
+          start: start == null ? null : _startOfDay(start),
+          endExclusive: endExclusive,
+        );
+        if (status != null && status.isNotEmpty) {
+          expr = expr & tbl.status.equals(status);
+        }
+        if (supplierId != null) {
+          expr = expr & tbl.supplierId.equals(supplierId);
+        }
+        return expr;
+      })
+      ..orderBy([(tbl) => OrderingTerm.desc(tbl.createdAt)])
+      ..limit(limit, offset: offset);
+    return q.get();
+  }
+
+  Future<int> countPurchases({
+    DateTime? start,
+    DateTime? endExclusive,
+    String? status,
+    int? supplierId,
+  }) async {
+    final countExpr = purchases.id.count();
+    final q = selectOnly(purchases)
+      ..addColumns([countExpr])
+      ..where(
+        _dateRangeExpr(
+              purchases.createdAt,
+              start: start == null ? null : _startOfDay(start),
+              endExclusive: endExclusive,
+            ) &
+            ((status == null || status.isEmpty)
+                ? const Constant<bool>(true)
+                : purchases.status.equals(status)) &
+            (supplierId == null
+                ? const Constant<bool>(true)
+                : purchases.supplierId.equals(supplierId)),
+      );
+    final row = await q.getSingle();
+    return row.read(countExpr) ?? 0;
+  }
+
+  Future<List<PurchaseItem>> listPurchaseItemsByPurchaseIds(
+    Iterable<int> purchaseIds,
+  ) async {
+    final ids = purchaseIds.toSet().toList();
+    if (ids.isEmpty) return [];
+    final q = select(purchaseItems)..where((tbl) => tbl.purchaseId.isIn(ids));
+    return q.get();
+  }
+
+  Future<List<Transaction>> listTransactionsForReport({
+    DateTime? start,
+    DateTime? endExclusive,
+  }) {
+    final q = select(transactions)
+      ..where(
+        (tbl) => _dateRangeExpr(
+          tbl.createdAt,
+          start: start == null ? null : _startOfDay(start),
+          endExclusive: endExclusive,
+        ),
+      )
+      ..orderBy([(tbl) => OrderingTerm.desc(tbl.createdAt)]);
+    return q.get();
+  }
+
+  Future<List<Expense>> listExpensesForReport({
+    DateTime? start,
+    DateTime? endExclusive,
+  }) {
+    final q = select(expenses)
+      ..where(
+        (tbl) => _dateRangeExpr(
+          tbl.createdAt,
+          start: start == null ? null : _startOfDay(start),
+          endExclusive: endExclusive,
+        ),
+      )
+      ..orderBy([(tbl) => OrderingTerm.desc(tbl.createdAt)]);
+    return q.get();
+  }
+
+  Future<List<Purchase>> listPurchasesForReport({
+    DateTime? start,
+    DateTime? endExclusive,
+  }) {
+    final q = select(purchases)
+      ..where(
+        (tbl) => _dateRangeExpr(
+          tbl.createdAt,
+          start: start == null ? null : _startOfDay(start),
+          endExclusive: endExclusive,
+        ),
+      )
+      ..orderBy([(tbl) => OrderingTerm.desc(tbl.createdAt)]);
+    return q.get();
+  }
+
+  Future<List<TransactionItem>> listTransactionItemsByTransactionIds(
+    Iterable<int> transactionIds,
+  ) async {
+    final ids = transactionIds.toSet().toList();
+    if (ids.isEmpty) return [];
+    final q = select(transactionItems)
+      ..where((tbl) => tbl.transactionId.isIn(ids));
+    return q.get();
+  }
+
   Future<void> refundSale(int transactionId) async {
     await transaction(() async {
       final sale = await (select(

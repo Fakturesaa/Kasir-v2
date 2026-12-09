@@ -108,6 +108,18 @@ class _AdminEmptyState extends StatelessWidget {
   }
 }
 
+class _PagedResult<T> {
+  const _PagedResult({
+    required this.items,
+    required this.total,
+    required this.offset,
+  });
+
+  final List<T> items;
+  final int total;
+  final int offset;
+}
+
 class ProductManagementScreen extends ConsumerWidget {
   const ProductManagementScreen({super.key, this.showBackButton = true});
 
@@ -204,10 +216,10 @@ class ProductManagementScreen extends ConsumerWidget {
                                 contentPadding: EdgeInsets.zero,
                                 leading: const Icon(Icons.history),
                                 title: Text(
-                                  '${product?.name ?? 'Produk dihapus'} • ${movement.type} (${movement.quantity})',
+                                  '${product?.name ?? 'Produk dihapus'} â€¢ ${movement.type} (${movement.quantity})',
                                 ),
                                 subtitle: Text(
-                                  '${movement.note} · ${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(movement.createdAt)}',
+                                  '${movement.note} Â· ${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(movement.createdAt)}',
                                 ),
                               );
                             }),
@@ -247,11 +259,11 @@ class ProductManagementScreen extends ConsumerWidget {
                     ),
                   ),
                   title: Text(
-                    '${product.name}${product.variantLabel == null ? '' : ' · ${product.variantLabel}'}',
+                    '${product.name}${product.variantLabel == null ? '' : ' Â· ${product.variantLabel}'}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    '${product.sku}${product.barcode == null ? '' : ' • ${product.barcode}'}${product.variantGroup == null ? '' : ' • ${product.variantGroup}: ${product.variantLabel ?? ''}'} • ${NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0).format(product.salePrice)} • Stok ${product.stock}${product.expirationDate == null ? '' : ' • Exp ${DateFormat('d MMM yy', 'id_ID').format(product.expirationDate!)}'}',
+                    '${product.sku}${product.barcode == null ? '' : ' â€¢ ${product.barcode}'}${product.variantGroup == null ? '' : ' â€¢ ${product.variantGroup}: ${product.variantLabel ?? ''}'} â€¢ ${NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0).format(product.salePrice)} â€¢ Stok ${product.stock}${product.expirationDate == null ? '' : ' â€¢ Exp ${DateFormat('d MMM yy', 'id_ID').format(product.expirationDate!)}'}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1350,13 +1362,93 @@ class CategoryManagementScreen extends ConsumerWidget {
   }
 }
 
-class TransactionManagementScreen extends ConsumerWidget {
+class TransactionManagementScreen extends ConsumerStatefulWidget {
   const TransactionManagementScreen({super.key, this.showBackButton = true});
 
   final bool showBackButton;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TransactionManagementScreen> createState() =>
+      _TransactionManagementScreenState();
+}
+
+class _TransactionManagementScreenState
+    extends ConsumerState<TransactionManagementScreen> {
+  static const _pageSize = 50;
+  final _searchController = TextEditingController();
+  String _query = '';
+  String _status = 'Semua';
+  DateTimeRange? _range;
+  late Future<_PagedResult<Transaction>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<_PagedResult<Transaction>> _load({int offset = 0}) {
+    final db = ref.read(databaseProvider);
+    final endExclusive = _range == null
+        ? null
+        : DateTime(
+            _range!.end.year,
+            _range!.end.month,
+            _range!.end.day,
+          ).add(const Duration(days: 1));
+    final start = _range?.start;
+    final status = _status == 'Semua' ? null : _status;
+    return Future.wait([
+      db.listTransactionsPage(
+        start: start,
+        endExclusive: endExclusive,
+        status: status,
+        query: _query,
+        limit: _pageSize,
+        offset: offset,
+      ),
+      db.countTransactions(
+        start: start,
+        endExclusive: endExclusive,
+        status: status,
+        query: _query,
+      ),
+    ]).then(
+      (values) => _PagedResult<Transaction>(
+        items: values[0] as List<Transaction>,
+        total: values[1] as int,
+        offset: offset,
+      ),
+    );
+  }
+
+  void _refresh({int offset = 0}) {
+    setState(() {
+      _future = _load(offset: offset);
+    });
+  }
+
+  Future<void> _pickRange() async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDateRange: _range,
+    );
+    if (picked != null) {
+      setState(() => _range = picked);
+      _refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final db = ref.watch(databaseProvider);
     final currency = NumberFormat.currency(
       locale: 'id_ID',
@@ -1365,105 +1457,189 @@ class TransactionManagementScreen extends ConsumerWidget {
     );
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: showBackButton,
+        automaticallyImplyLeading: widget.showBackButton,
         title: const Text('Riwayat Transaksi'),
       ),
-      body: StreamBuilder<List<Transaction>>(
-        stream: (db.select(
-          db.transactions,
-        )..orderBy([(tbl) => OrderingTerm.desc(tbl.createdAt)])).watch(),
+      body: FutureBuilder<_PagedResult<Transaction>>(
+        future: _future,
         builder: (_, snapshot) {
-          final transactions = snapshot.data ?? [];
-          if (transactions.isEmpty) {
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-              children: const [
-                _AdminPageHeader(
-                  title: 'Riwayat transaksi',
-                  subtitle: 'Lihat rincian pembayaran dan status penjualan.',
-                  icon: Icons.receipt_long_outlined,
-                  count: '0 transaksi',
-                ),
-                _AdminEmptyState(
-                  icon: Icons.receipt_long_outlined,
-                  message: 'Transaksi yang selesai akan muncul di sini.',
-                ),
-              ],
-            );
-          }
-          return ListView.separated(
+          final data = snapshot.data;
+          final transactions = data?.items ?? const <Transaction>[];
+          final total = data?.total ?? 0;
+          final offset = data?.offset ?? 0;
+          final loading = snapshot.connectionState == ConnectionState.waiting;
+          return ListView(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-            itemCount: transactions.length + 1,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (_, index) {
-              if (index == 0) {
-                return _AdminPageHeader(
-                  title: 'Riwayat transaksi',
-                  subtitle: 'Lihat rincian pembayaran dan status penjualan.',
-                  icon: Icons.receipt_long_outlined,
-                  count: '${transactions.length} transaksi',
-                );
-              }
-              final transaction = transactions[index - 1];
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer,
-                    child: Icon(
-                      Icons.receipt_long_outlined,
-                      color: Theme.of(context).colorScheme.primary,
+            children: [
+              _AdminPageHeader(
+                title: 'Riwayat transaksi',
+                subtitle: 'Lihat rincian pembayaran dan status penjualan.',
+                icon: Icons.receipt_long_outlined,
+                count: '$total transaksi',
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 260,
+                    child: TextField(
+                      controller: _searchController,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        hintText: 'Cari nomor/catatan...',
+                        isDense: true,
+                      ),
+                      onSubmitted: (value) {
+                        _query = value.trim();
+                        _refresh();
+                      },
                     ),
                   ),
-                  title: Text(
-                    transaction.transactionNumber,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  DropdownButton<String>(
+                    value: _status,
+                    items: const ['Semua', 'SELESAI', 'REFUND']
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _status = value);
+                      _refresh();
+                    },
                   ),
-                  subtitle: Text(
-                    '${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(transaction.createdAt)} • ${transaction.paymentMethod}',
+                  OutlinedButton.icon(
+                    onPressed: _pickRange,
+                    icon: const Icon(Icons.date_range_outlined),
+                    label: Text(
+                      _range == null
+                          ? 'Filter tanggal'
+                          : '${DateFormat('d/M/yy').format(_range!.start)} - ${DateFormat('d/M/yy').format(_range!.end)}',
+                    ),
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Column(
+                  if (_range != null || _query.isNotEmpty || _status != 'Semua')
+                    TextButton(
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _query = '';
+                          _status = 'Semua';
+                          _range = null;
+                        });
+                        _refresh();
+                      },
+                      child: const Text('Reset'),
+                    ),
+                  if (loading)
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (!loading && transactions.isEmpty)
+                const _AdminEmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  message: 'Tidak ada transaksi yang cocok dengan filter.',
+                ),
+              ...transactions.map(
+                (transaction) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer,
+                        child: Icon(
+                          Icons.receipt_long_outlined,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      title: Text(
+                        transaction.transactionNumber,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        '${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(transaction.createdAt)} â€¢ ${transaction.paymentMethod}',
+                      ),
+                      trailing: Row(
                         mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(
-                            currency.format(transaction.total),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.w800,
-                            ),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                currency.format(transaction.total),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              if (transaction.status == 'REFUND')
+                                const Text(
+                                  'REFUND',
+                                  style: TextStyle(
+                                    color: Colors.red,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                            ],
                           ),
-                          if (transaction.status == 'REFUND')
-                            const Text(
-                              'REFUND',
-                              style: TextStyle(color: Colors.red, fontSize: 11),
+                          if (transaction.status != 'REFUND')
+                            PopupMenuButton<String>(
+                              onSelected: (value) {
+                                if (value == 'refund') {
+                                  _confirmRefund(context, db, transaction);
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'refund',
+                                  child: Text('Refund transaksi'),
+                                ),
+                              ],
                             ),
                         ],
                       ),
-                      if (transaction.status != 'REFUND')
-                        PopupMenuButton<String>(
-                          onSelected: (value) {
-                            if (value == 'refund') {
-                              _confirmRefund(context, db, transaction);
-                            }
-                          },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'refund',
-                              child: Text('Refund transaksi'),
-                            ),
-                          ],
+                      onTap: () => _showDetails(context, db, transaction),
+                    ),
+                  ),
+                ),
+              ),
+              if (total > _pageSize)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      OutlinedButton(
+                        onPressed: offset <= 0
+                            ? null
+                            : () => _refresh(
+                                offset: (offset - _pageSize).clamp(0, total),
+                              ),
+                        child: const Text('Sebelumnya'),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Text(
+                          '${offset + 1}-${(offset + transactions.length).clamp(0, total)} dari $total',
                         ),
+                      ),
+                      OutlinedButton(
+                        onPressed: offset + _pageSize >= total
+                            ? null
+                            : () => _refresh(offset: offset + _pageSize),
+                        child: const Text('Berikutnya'),
+                      ),
                     ],
                   ),
-                  onTap: () => _showDetails(context, db, transaction),
                 ),
-              );
-            },
+            ],
           );
         },
       ),
@@ -1502,6 +1678,7 @@ class TransactionManagementScreen extends ConsumerWidget {
           context,
         ).showSnackBar(const SnackBar(content: Text('Refund berhasil')));
       }
+      _refresh();
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(
@@ -1736,10 +1913,10 @@ class InventoryScreen extends ConsumerWidget {
                                       : Icons.north_east,
                                 ),
                                 title: Text(
-                                  '${product?.name ?? 'Produk'} · ${movement.type} ${movement.quantity.abs()}',
+                                  '${product?.name ?? 'Produk'} Â· ${movement.type} ${movement.quantity.abs()}',
                                 ),
                                 subtitle: Text(
-                                  '${movement.note} · ${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(movement.createdAt)}',
+                                  '${movement.note} Â· ${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(movement.createdAt)}',
                                 ),
                               );
                             }),
@@ -1762,7 +1939,7 @@ class InventoryScreen extends ConsumerWidget {
                   ),
                   title: Text(product.name),
                   subtitle: Text(
-                    'Stok ${product.stock} • Minimum ${product.minimumStock}${product.expirationDate == null ? '' : ' • Kedaluwarsa ${DateFormat('d MMM yyyy', 'id_ID').format(product.expirationDate!)}'}',
+                    'Stok ${product.stock} â€¢ Minimum ${product.minimumStock}${product.expirationDate == null ? '' : ' â€¢ Kedaluwarsa ${DateFormat('d MMM yyyy', 'id_ID').format(product.expirationDate!)}'}',
                   ),
                   trailing: ElevatedButton(
                     onPressed: () => _adjustStock(context, db, product),
@@ -1789,7 +1966,7 @@ class InventoryScreen extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (_, setState) => AlertDialog(
-          title: Text('Penyesuaian Stok • ${product.name}'),
+          title: Text('Penyesuaian Stok â€¢ ${product.name}'),
           content: SizedBox(
             width: 420,
             child: Column(
@@ -1883,6 +2060,20 @@ class InventoryScreen extends ConsumerWidget {
   }
 }
 
+class _ReportData {
+  const _ReportData({
+    required this.transactions,
+    required this.items,
+    required this.expenses,
+    required this.purchases,
+  });
+
+  final List<Transaction> transactions;
+  final List<TransactionItem> items;
+  final List<Expense> expenses;
+  final List<Purchase> purchases;
+}
+
 class SalesReportScreen extends ConsumerStatefulWidget {
   const SalesReportScreen({super.key, this.showBackButton = true});
 
@@ -1895,42 +2086,102 @@ class SalesReportScreen extends ConsumerStatefulWidget {
 class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
   String period = 'Semua';
   DateTimeRange? customRange;
+  late Future<_ReportData> _future;
 
-  bool _matchesPeriod(Transaction transaction) {
-    return _matchesPeriodDate(transaction.createdAt);
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
   }
 
-  bool _matchesPeriodDate(DateTime date) {
+  ({DateTime? start, DateTime? endExclusive})? _periodBounds() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    return switch (period) {
-      'Hari ini' => !date.isBefore(today),
-      '7 hari' => !date.isBefore(today.subtract(const Duration(days: 6))),
-      'Bulan ini' => date.year == now.year && date.month == now.month,
-      'Tahun ini' => date.year == now.year,
-      'Rentang tanggal' =>
-        customRange != null &&
-            !date.isBefore(
-              DateTime(
-                customRange!.start.year,
-                customRange!.start.month,
-                customRange!.start.day,
-              ),
-            ) &&
-            date.isBefore(
-              DateTime(
-                customRange!.end.year,
-                customRange!.end.month,
-                customRange!.end.day,
-              ).add(const Duration(days: 1)),
-            ),
-      _ => true,
-    };
+    switch (period) {
+      case 'Hari ini':
+        return (start: today, endExclusive: null);
+      case '7 hari':
+        return (
+          start: today.subtract(const Duration(days: 6)),
+          endExclusive: null,
+        );
+      case 'Bulan ini':
+        return (
+          start: DateTime(now.year, now.month),
+          endExclusive: DateTime(now.year, now.month + 1),
+        );
+      case 'Tahun ini':
+        return (
+          start: DateTime(now.year),
+          endExclusive: DateTime(now.year + 1),
+        );
+      case 'Rentang tanggal':
+        if (customRange == null) return null;
+        return (
+          start: DateTime(
+            customRange!.start.year,
+            customRange!.start.month,
+            customRange!.start.day,
+          ),
+          endExclusive: DateTime(
+            customRange!.end.year,
+            customRange!.end.month,
+            customRange!.end.day,
+          ).add(const Duration(days: 1)),
+        );
+      default:
+        return (start: null, endExclusive: null);
+    }
+  }
+
+  Future<_ReportData> _load() => _loadReport(ref.read(databaseProvider));
+
+  void _refresh() {
+    setState(() {
+      _future = _load();
+    });
+  }
+
+  Future<_ReportData> _loadReport(AppDatabase db) async {
+    final bounds = _periodBounds();
+    if (bounds == null) {
+      return const _ReportData(
+        transactions: [],
+        items: [],
+        expenses: [],
+        purchases: [],
+      );
+    }
+    final results = await Future.wait<Object>([
+      db.listTransactionsForReport(
+        start: bounds.start,
+        endExclusive: bounds.endExclusive,
+      ),
+      db.listExpensesForReport(
+        start: bounds.start,
+        endExclusive: bounds.endExclusive,
+      ),
+      db.listPurchasesForReport(
+        start: bounds.start,
+        endExclusive: bounds.endExclusive,
+      ),
+    ]);
+    final transactions = results[0] as List<Transaction>;
+    final items = await db.listTransactionItemsByTransactionIds(
+      transactions
+          .where((transaction) => transaction.status != 'REFUND')
+          .map((transaction) => transaction.id),
+    );
+    return _ReportData(
+      transactions: transactions,
+      items: items,
+      expenses: results[1] as List<Expense>,
+      purchases: results[2] as List<Purchase>,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final ref = this.ref;
     final db = ref.watch(databaseProvider);
     final currency = NumberFormat.currency(
       locale: 'id_ID',
@@ -1959,14 +2210,15 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
           ),
         ],
       ),
-      body: StreamBuilder<List<Transaction>>(
-        stream: (db.select(
-          db.transactions,
-        )..orderBy([(tbl) => OrderingTerm.desc(tbl.createdAt)])).watch(),
+      body: FutureBuilder<_ReportData>(
+        future: _future,
         builder: (_, snapshot) {
-          final transactions = (snapshot.data ?? [])
-              .where(_matchesPeriod)
-              .toList();
+          final data = snapshot.data;
+          final transactions = data?.transactions ?? const <Transaction>[];
+          final items = data?.items ?? const <TransactionItem>[];
+          final expenses = data?.expenses ?? const <Expense>[];
+          final purchases = data?.purchases ?? const <Purchase>[];
+          final loading = snapshot.connectionState == ConnectionState.waiting;
           final completed = transactions
               .where((transaction) => transaction.status != 'REFUND')
               .toList();
@@ -1977,6 +2229,28 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
             0,
             (sum, item) => sum + item.total,
           );
+          final quantities = <String, int>{};
+          for (final item in items) {
+            quantities.update(
+              item.productName,
+              (value) => value + item.quantity,
+              ifAbsent: () => item.quantity,
+            );
+          }
+          final ranked = quantities.entries.toList()
+            ..sort((a, b) => b.value.compareTo(a.value));
+          final grossProfit = calculateSalesGrossProfit(completed, items);
+          final taxTotal = completed.fold<int>(0, (sum, row) => sum + row.tax);
+          final payments = <String, int>{};
+          for (final transaction in completed) {
+            payments.update(
+              transaction.paymentMethod,
+              (count) => count + 1,
+              ifAbsent: () => 1,
+            );
+          }
+          final categoryRows = _salesByCategory(items).entries.toList()
+            ..sort((a, b) => b.value.sales.compareTo(a.value.sales));
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
             child: Column(
@@ -2025,11 +2299,18 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
                           setState(() => customRange = range);
                         }
                         setState(() => period = value);
+                        _refresh();
                       },
                     ),
                     if (period == 'Rentang tanggal' && customRange != null)
                       Text(
-                        '${DateFormat('d MMM yyyy', 'id_ID').format(customRange!.start)} – ${DateFormat('d MMM yyyy', 'id_ID').format(customRange!.end)}',
+                        '${DateFormat('d MMM yyyy', 'id_ID').format(customRange!.start)} â€“ ${DateFormat('d MMM yyyy', 'id_ID').format(customRange!.end)}',
+                      ),
+                    if (loading)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                   ],
                 ),
@@ -2061,238 +2342,143 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                StreamBuilder<List<TransactionItem>>(
-                  stream: db.select(db.transactionItems).watch(),
-                  builder: (_, itemSnapshot) {
-                    final completedIds = completed.map((row) => row.id).toSet();
-                    final items = (itemSnapshot.data ?? [])
-                        .where(
-                          (item) => completedIds.contains(item.transactionId),
-                        )
-                        .toList();
-                    final quantities = <String, int>{};
-                    for (final item in items) {
-                      quantities.update(
-                        item.productName,
-                        (value) => value + item.quantity,
-                        ifAbsent: () => item.quantity,
-                      );
-                    }
-                    final ranked = quantities.entries.toList()
-                      ..sort((a, b) => b.value.compareTo(a.value));
-                    final grossProfit = calculateSalesGrossProfit(
-                      completed,
-                      items,
-                    );
-                    final taxTotal = completed.fold<int>(
-                      0,
-                      (sum, row) => sum + row.tax,
-                    );
-                    final payments = <String, int>{};
-                    for (final transaction in completed) {
-                      payments.update(
-                        transaction.paymentMethod,
-                        (count) => count + 1,
-                        ifAbsent: () => 1,
-                      );
-                    }
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Analitik periode',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 26,
+                          runSpacing: 14,
                           children: [
-                            Text(
-                              'Analitik periode',
-                              style: Theme.of(context).textTheme.titleMedium,
+                            _ReportMetric(
+                              label: 'Laba kotor produk',
+                              value: currency.format(grossProfit),
+                              icon: Icons.trending_up_outlined,
                             ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 26,
-                              runSpacing: 14,
-                              children: [
-                                _ReportMetric(
-                                  label: 'Laba kotor produk',
-                                  value: currency.format(grossProfit),
-                                  icon: Icons.trending_up_outlined,
-                                ),
-                                _ReportMetric(
-                                  label: 'Pajak terkumpul',
-                                  value: currency.format(taxTotal),
-                                  icon: Icons.receipt_outlined,
-                                ),
-                                ...payments.entries.map(
-                                  (entry) => _ReportMetric(
-                                    label: 'Pembayaran ${entry.key}',
-                                    value: '${entry.value} transaksi',
-                                    icon: Icons.credit_card_outlined,
-                                  ),
-                                ),
-                              ],
+                            _ReportMetric(
+                              label: 'Pajak terkumpul',
+                              value: currency.format(taxTotal),
+                              icon: Icons.receipt_outlined,
                             ),
-                            const SizedBox(height: 12),
-                            FutureBuilder<
-                              Map<String, ({int quantity, int sales})>
-                            >(
-                              future: Future.value(_salesByCategory(items)),
-                              builder: (context, categorySnapshot) {
-                                final categoryRows =
-                                    (categorySnapshot.data ?? {}).entries
-                                        .toList()
-                                      ..sort(
-                                        (a, b) => b.value.sales.compareTo(
-                                          a.value.sales,
-                                        ),
-                                      );
-                                if (categorySnapshot.connectionState ==
-                                    ConnectionState.waiting) {
-                                  return const Padding(
-                                    padding: EdgeInsets.all(8),
-                                    child: LinearProgressIndicator(),
-                                  );
-                                }
-                                if (categoryRows.isEmpty) {
-                                  return const SizedBox.shrink();
-                                }
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Penjualan per kategori · nilai item sebelum diskon transaksi dan pajak',
-                                    ),
-                                    ...categoryRows.map(
-                                      (entry) => ListTile(
-                                        dense: true,
-                                        contentPadding: EdgeInsets.zero,
-                                        title: Text(entry.key),
-                                        subtitle: Text(
-                                          '${entry.value.quantity} unit',
-                                        ),
-                                        trailing: Text(
-                                          currency.format(entry.value.sales),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 8),
-                            if (ranked.isNotEmpty) ...[
-                              const Text('Produk terlaris'),
-                              ...ranked
-                                  .take(5)
-                                  .map(
-                                    (entry) => ListTile(
-                                      dense: true,
-                                      contentPadding: EdgeInsets.zero,
-                                      title: Text(entry.key),
-                                      trailing: Text('${entry.value} terjual'),
-                                    ),
-                                  ),
-                              if (ranked.length > 5) ...[
-                                const Divider(),
-                                const Text('Produk paling sedikit terjual'),
-                                ...ranked.reversed
-                                    .take(5)
-                                    .map(
-                                      (entry) => ListTile(
-                                        dense: true,
-                                        contentPadding: EdgeInsets.zero,
-                                        title: Text(entry.key),
-                                        trailing: Text(
-                                          '${entry.value} terjual',
-                                        ),
-                                      ),
-                                    ),
-                              ],
-                            ] else
-                              const Text(
-                                'Belum ada item penjualan pada periode ini.',
+                            ...payments.entries.map(
+                              (entry) => _ReportMetric(
+                                label: 'Pembayaran ${entry.key}',
+                                value: '${entry.value} transaksi',
+                                icon: Icons.credit_card_outlined,
                               ),
+                            ),
                           ],
                         ),
-                      ),
-                    );
-                  },
+                        const SizedBox(height: 12),
+                        if (categoryRows.isNotEmpty)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Penjualan per kategori Â· nilai item sebelum diskon transaksi dan pajak',
+                              ),
+                              ...categoryRows.map(
+                                (entry) => ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(entry.key),
+                                  subtitle: Text(
+                                    '${entry.value.quantity} unit',
+                                  ),
+                                  trailing: Text(
+                                    currency.format(entry.value.sales),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        const SizedBox(height: 8),
+                        if (ranked.isNotEmpty) ...[
+                          const Text('Produk terlaris'),
+                          ...ranked
+                              .take(5)
+                              .map(
+                                (entry) => ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(entry.key),
+                                  trailing: Text('${entry.value} terjual'),
+                                ),
+                              ),
+                          if (ranked.length > 5) ...[
+                            const Divider(),
+                            const Text('Produk paling sedikit terjual'),
+                            ...ranked.reversed
+                                .take(5)
+                                .map(
+                                  (entry) => ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(entry.key),
+                                    trailing: Text('${entry.value} terjual'),
+                                  ),
+                                ),
+                          ],
+                        ] else
+                          const Text(
+                            'Belum ada item penjualan pada periode ini.',
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 10),
-                StreamBuilder<List<Expense>>(
-                  stream: db.select(db.expenses).watch(),
-                  builder: (_, expenseSnapshot) {
-                    final expenses = (expenseSnapshot.data ?? [])
-                        .where(
-                          (expense) => _matchesPeriodDate(expense.createdAt),
+                Card(
+                  child: ExpansionTile(
+                    leading: const Icon(Icons.money_off_csred_outlined),
+                    title: const Text('Pengeluaran periode'),
+                    subtitle: Text(
+                      '${expenses.length} catatan Â· ${currency.format(expenses.fold<int>(0, (sum, row) => sum + row.amount))}',
+                    ),
+                    children: expenses
+                        .take(20)
+                        .map(
+                          (expense) => ListTile(
+                            dense: true,
+                            title: Text(expense.description),
+                            subtitle: Text(
+                              '${expense.category} Â· ${DateFormat('d MMM yyyy', 'id_ID').format(expense.createdAt)}',
+                            ),
+                            trailing: Text(currency.format(expense.amount)),
+                          ),
                         )
-                        .toList();
-                    final total = expenses.fold<int>(
-                      0,
-                      (sum, row) => sum + row.amount,
-                    );
-                    return Card(
-                      child: ExpansionTile(
-                        leading: const Icon(Icons.money_off_csred_outlined),
-                        title: const Text('Pengeluaran periode'),
-                        subtitle: Text(
-                          '${expenses.length} catatan · ${currency.format(total)}',
-                        ),
-                        children: expenses
-                            .take(20)
-                            .map(
-                              (expense) => ListTile(
-                                dense: true,
-                                title: Text(expense.description),
-                                subtitle: Text(
-                                  '${expense.category} · ${DateFormat('d MMM yyyy', 'id_ID').format(expense.createdAt)}',
-                                ),
-                                trailing: Text(currency.format(expense.amount)),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    );
-                  },
+                        .toList(),
+                  ),
                 ),
                 const SizedBox(height: 10),
-                StreamBuilder<List<Purchase>>(
-                  stream: db.select(db.purchases).watch(),
-                  builder: (_, purchaseSnapshot) {
-                    final purchases = (purchaseSnapshot.data ?? [])
-                        .where((row) => _matchesPeriodDate(row.createdAt))
-                        .toList();
-                    final total = purchases.fold<int>(
-                      0,
-                      (sum, row) => sum + row.total,
-                    );
-                    final debt = purchases
-                        .where((row) => row.status == 'DITERIMA')
-                        .fold<int>(
-                          0,
-                          (sum, row) => sum + supplierPurchaseDue(row),
-                        );
-                    return Card(
-                      child: ExpansionTile(
-                        leading: const Icon(Icons.local_shipping_outlined),
-                        title: const Text('Pembelian periode'),
-                        subtitle: Text(
-                          '${purchases.length} dokumen · ${currency.format(total)} · Utang ${currency.format(debt)}',
-                        ),
-                        children: purchases
-                            .take(20)
-                            .map(
-                              (purchase) => ListTile(
-                                dense: true,
-                                title: Text(purchase.purchaseNumber),
-                                subtitle: Text(
-                                  '${purchase.status} · ${DateFormat('d MMM yyyy', 'id_ID').format(purchase.createdAt)}',
-                                ),
-                                trailing: Text(currency.format(purchase.total)),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    );
-                  },
+                Card(
+                  child: ExpansionTile(
+                    leading: const Icon(Icons.local_shipping_outlined),
+                    title: const Text('Pembelian periode'),
+                    subtitle: Text(
+                      '${purchases.length} dokumen Â· ${currency.format(purchases.fold<int>(0, (sum, row) => sum + row.total))} Â· Utang ${currency.format(purchases.where((row) => row.status == 'DITERIMA').fold<int>(0, (sum, row) => sum + supplierPurchaseDue(row)))}',
+                    ),
+                    children: purchases
+                        .take(20)
+                        .map(
+                          (purchase) => ListTile(
+                            dense: true,
+                            title: Text(purchase.purchaseNumber),
+                            subtitle: Text(
+                              '${purchase.status} Â· ${DateFormat('d MMM yyyy', 'id_ID').format(purchase.createdAt)}',
+                            ),
+                            trailing: Text(currency.format(purchase.total)),
+                          ),
+                        )
+                        .toList(),
+                  ),
                 ),
                 const SizedBox(height: 18),
                 Text(
@@ -2366,31 +2552,12 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
     return totals;
   }
 
-  Future<Map<String, ({int quantity, int sales})>> _periodCategorySales(
-    AppDatabase db,
-    Iterable<Transaction> transactions,
-  ) async {
-    final completedIds = transactions
-        .where((row) => row.status != 'REFUND')
-        .map((row) => row.id)
-        .toSet();
-    final items = (await db.select(db.transactionItems).get())
-        .where((item) => completedIds.contains(item.transactionId))
-        .toList();
-    return _salesByCategory(items);
-  }
-
   Future<void> _exportCsv(BuildContext context, AppDatabase db) async {
-    final transactions = (await db.select(db.transactions).get())
-        .where(_matchesPeriod)
-        .toList();
-    final expenses = (await db.select(db.expenses).get())
-        .where((expense) => _matchesPeriodDate(expense.createdAt))
-        .toList();
-    final purchases = (await db.select(db.purchases).get())
-        .where((purchase) => _matchesPeriodDate(purchase.createdAt))
-        .toList();
-    final categoryTotals = await _periodCategorySales(db, transactions);
+    final data = await _loadReport(db);
+    final transactions = data.transactions;
+    final expenses = data.expenses;
+    final purchases = data.purchases;
+    final categoryTotals = _salesByCategory(data.items);
     String csvValue(Object value) {
       final text = value.toString().replaceAll('"', '""');
       return '"$text"';
@@ -2464,16 +2631,11 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
   }
 
   Future<void> _exportExcel(BuildContext context, AppDatabase db) async {
-    final transactions = (await db.select(db.transactions).get())
-        .where(_matchesPeriod)
-        .toList();
-    final expenses = (await db.select(db.expenses).get())
-        .where((expense) => _matchesPeriodDate(expense.createdAt))
-        .toList();
-    final purchases = (await db.select(db.purchases).get())
-        .where((purchase) => _matchesPeriodDate(purchase.createdAt))
-        .toList();
-    final categoryTotals = await _periodCategorySales(db, transactions);
+    final data = await _loadReport(db);
+    final transactions = data.transactions;
+    final expenses = data.expenses;
+    final purchases = data.purchases;
+    final categoryTotals = _salesByCategory(data.items);
     final workbook = xlsx.Excel.createExcel();
     workbook.rename('Sheet1', 'Penjualan');
     final salesSheet = workbook['Penjualan'];
@@ -2594,31 +2756,24 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
   }
 
   Future<void> _exportPdf(BuildContext context, AppDatabase db) async {
-    final transactions =
-        (await db.select(db.transactions).get()).where(_matchesPeriod).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final data = await _loadReport(db);
+    final transactions = [...data.transactions]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final completed = transactions.where((row) => row.status != 'REFUND');
     final refunds = transactions.where((row) => row.status == 'REFUND');
-    final expenses = (await db.select(db.expenses).get())
-        .where((expense) => _matchesPeriodDate(expense.createdAt))
-        .toList();
-    final purchases = (await db.select(db.purchases).get())
-        .where((purchase) => _matchesPeriodDate(purchase.createdAt))
-        .toList();
+    final expenses = data.expenses;
+    final purchases = data.purchases;
     final netRevenue = completed.fold<int>(0, (sum, row) => sum + row.total);
     final refundValue = refunds.fold<int>(0, (sum, row) => sum + row.total);
-    final transactionIds = completed.map((row) => row.id).toSet();
-    final salesItems = (await db.select(db.transactionItems).get()).where(
-      (item) => transactionIds.contains(item.transactionId),
-    );
-    final categoryTotals = _salesByCategory(salesItems.toList());
-    final grossProfit = calculateSalesGrossProfit(completed, salesItems);
+    final categoryTotals = _salesByCategory(data.items);
+    final grossProfit = calculateSalesGrossProfit(completed, data.items);
     final expenseTotal = expenses.fold<int>(0, (sum, row) => sum + row.amount);
     final money = NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp ',
       decimalDigits: 0,
     );
+
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
@@ -2630,7 +2785,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
           ),
           pw.SizedBox(height: 4),
           pw.Text(
-            'Periode: $period${customRange == null ? '' : ' (${DateFormat('d MMM yyyy', 'id_ID').format(customRange!.start)} – ${DateFormat('d MMM yyyy', 'id_ID').format(customRange!.end)})'}',
+            'Periode: $period${customRange == null ? '' : ' (${DateFormat('d MMM yyyy', 'id_ID').format(customRange!.start)} â€“ ${DateFormat('d MMM yyyy', 'id_ID').format(customRange!.end)})'}',
           ),
           pw.SizedBox(height: 12),
           pw.Text(
@@ -2677,7 +2832,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
           ),
           pw.SizedBox(height: 18),
           pw.Text(
-            'Penjualan per kategori · nilai item sebelum diskon transaksi dan pajak',
+            'Penjualan per kategori Â· nilai item sebelum diskon transaksi dan pajak',
             style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
           ),
           pw.TableHelper.fromTextArray(
@@ -2809,13 +2964,129 @@ class _ReportMetric extends StatelessWidget {
   }
 }
 
-class SupplierPurchaseScreen extends ConsumerWidget {
+class _SupplierPurchaseData {
+  const _SupplierPurchaseData({
+    required this.suppliers,
+    required this.purchases,
+    required this.itemsByPurchase,
+    required this.creditBalances,
+    required this.total,
+    required this.offset,
+  });
+
+  final List<Supplier> suppliers;
+  final List<Purchase> purchases;
+  final Map<int, List<PurchaseItem>> itemsByPurchase;
+  final Map<int, int> creditBalances;
+  final int total;
+  final int offset;
+}
+
+class SupplierPurchaseScreen extends ConsumerStatefulWidget {
   const SupplierPurchaseScreen({super.key, this.showBackButton = true});
 
   final bool showBackButton;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SupplierPurchaseScreen> createState() =>
+      _SupplierPurchaseScreenState();
+}
+
+class _SupplierPurchaseScreenState
+    extends ConsumerState<SupplierPurchaseScreen> {
+  static const _pageSize = 50;
+  String _status = 'Semua';
+  int? _supplierId;
+  DateTimeRange? _range;
+  late Future<_SupplierPurchaseData> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<_SupplierPurchaseData> _load({int offset = 0}) async {
+    final db = ref.read(databaseProvider);
+    final endExclusive = _range == null
+        ? null
+        : DateTime(
+            _range!.end.year,
+            _range!.end.month,
+            _range!.end.day,
+          ).add(const Duration(days: 1));
+    final start = _range?.start;
+    final status = _status == 'Semua' ? null : _status;
+    final suppliers = await (db.select(
+      db.suppliers,
+    )..orderBy([(row) => OrderingTerm.asc(row.name)])).get();
+    final results = await Future.wait([
+      db.listPurchasesPage(
+        start: start,
+        endExclusive: endExclusive,
+        status: status,
+        supplierId: _supplierId,
+        limit: _pageSize,
+        offset: offset,
+      ),
+      db.countPurchases(
+        start: start,
+        endExclusive: endExclusive,
+        status: status,
+        supplierId: _supplierId,
+      ),
+    ]);
+    final purchases = results[0] as List<Purchase>;
+    final total = results[1] as int;
+    final items = await db.listPurchaseItemsByPurchaseIds(
+      purchases.map((purchase) => purchase.id),
+    );
+    final credits = await (db.select(
+      db.supplierCredits,
+    )..where((row) => row.remainingAmount.isBiggerThanValue(0))).get();
+    final balances = <int, int>{};
+    for (final credit in credits) {
+      balances.update(
+        credit.supplierId,
+        (amount) => amount + credit.remainingAmount,
+        ifAbsent: () => credit.remainingAmount,
+      );
+    }
+    final itemsByPurchase = <int, List<PurchaseItem>>{};
+    for (final item in items) {
+      (itemsByPurchase[item.purchaseId] ??= []).add(item);
+    }
+    return _SupplierPurchaseData(
+      suppliers: suppliers,
+      purchases: purchases,
+      itemsByPurchase: itemsByPurchase,
+      creditBalances: balances,
+      total: total,
+      offset: offset,
+    );
+  }
+
+  void _refresh({int offset = 0}) {
+    setState(() {
+      _future = _load(offset: offset);
+    });
+  }
+
+  Future<void> _pickRange() async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDateRange: _range,
+    );
+    if (picked != null) {
+      setState(() => _range = picked);
+      _refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final db = ref.watch(databaseProvider);
     final money = NumberFormat.currency(
       locale: 'id_ID',
@@ -2824,326 +3095,411 @@ class SupplierPurchaseScreen extends ConsumerWidget {
     );
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: showBackButton,
+        automaticallyImplyLeading: widget.showBackButton,
         title: const Text('Supplier & pembelian'),
       ),
-      body: StreamBuilder<List<Supplier>>(
-        stream: (db.select(
-          db.suppliers,
-        )..orderBy([(row) => OrderingTerm.asc(row.name)])).watch(),
-        builder: (context, supplierSnapshot) {
-          final suppliers = supplierSnapshot.data ?? [];
-          return StreamBuilder<List<Purchase>>(
-            stream: (db.select(
-              db.purchases,
-            )..orderBy([(row) => OrderingTerm.desc(row.createdAt)])).watch(),
-            builder: (context, purchaseSnapshot) {
-              final purchases = purchaseSnapshot.data ?? [];
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+      body: FutureBuilder<_SupplierPurchaseData>(
+        future: _future,
+        builder: (context, snapshot) {
+          final data = snapshot.data;
+          final suppliers = data?.suppliers ?? const <Supplier>[];
+          final purchases = data?.purchases ?? const <Purchase>[];
+          final total = data?.total ?? 0;
+          final offset = data?.offset ?? 0;
+          final loading = snapshot.connectionState == ConnectionState.waiting;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+            children: [
+              _AdminPageHeader(
+                title: 'Supplier & pembelian',
+                subtitle:
+                    'Catat barang masuk, saldo utang, pembayaran, dan retur supplier.',
+                icon: Icons.local_shipping_outlined,
+                count: '${suppliers.length} supplier Â· $total pembelian',
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
                 children: [
-                  _AdminPageHeader(
-                    title: 'Supplier & pembelian',
-                    subtitle:
-                        'Catat barang masuk, saldo utang, pembayaran, dan retur supplier.',
-                    icon: Icons.local_shipping_outlined,
-                    count:
-                        '${suppliers.length} supplier · ${purchases.length} pembelian',
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await _addSupplier(context, db);
+                      if (mounted) _refresh();
+                    },
+                    icon: const Icon(Icons.person_add_alt_1_outlined),
+                    label: const Text('Tambah supplier'),
                   ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () => _addSupplier(context, db),
-                        icon: const Icon(Icons.person_add_alt_1_outlined),
-                        label: const Text('Tambah supplier'),
+                  FilledButton.icon(
+                    onPressed: suppliers.isEmpty
+                        ? null
+                        : () async {
+                            await _addPurchase(context, db, suppliers);
+                            if (mounted) _refresh();
+                          },
+                    icon: const Icon(Icons.add_shopping_cart),
+                    label: const Text('Catat pembelian'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Daftar supplier',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              if (suppliers.isEmpty)
+                const _AdminEmptyState(
+                  icon: Icons.local_shipping_outlined,
+                  message: 'Tambahkan supplier untuk mulai mencatat pembelian.',
+                ),
+              ...suppliers.map(
+                (supplier) => Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.storefront_outlined),
+                    title: Text(supplier.name),
+                    subtitle: Text(
+                      [
+                        supplier.contactName,
+                        supplier.phone,
+                        supplier.address,
+                      ].where((value) => value.trim().isNotEmpty).join(' Â· '),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Ubah supplier',
+                      onPressed: () async {
+                        await _addSupplier(context, db, existing: supplier);
+                        if (mounted) _refresh();
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                  ),
+                ),
+              ),
+              _buildSupplierCreditCard(
+                context,
+                suppliers,
+                data?.creditBalances ?? const <int, int>{},
+                money,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Riwayat pembelian & utang',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  DropdownButton<String>(
+                    value: _status,
+                    items:
+                        const [
+                              'Semua',
+                              'DRAFT',
+                              'MENUNGGU',
+                              'DISETUJUI',
+                              'DITERIMA',
+                              'DIBATALKAN',
+                            ]
+                            .map(
+                              (s) => DropdownMenuItem(value: s, child: Text(s)),
+                            )
+                            .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _status = value);
+                      _refresh();
+                    },
+                  ),
+                  DropdownButton<int?>(
+                    value: _supplierId,
+                    items: [
+                      const DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text('Semua supplier'),
                       ),
-                      FilledButton.icon(
-                        onPressed: suppliers.isEmpty
-                            ? null
-                            : () => _addPurchase(context, db, suppliers),
-                        icon: const Icon(Icons.add_shopping_cart),
-                        label: const Text('Catat pembelian'),
+                      ...suppliers.map(
+                        (supplier) => DropdownMenuItem<int?>(
+                          value: supplier.id,
+                          child: Text(supplier.name),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      setState(() => _supplierId = value);
+                      _refresh();
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _pickRange,
+                    icon: const Icon(Icons.date_range_outlined),
+                    label: Text(
+                      _range == null
+                          ? 'Filter tanggal'
+                          : '${DateFormat('d/M/yy').format(_range!.start)} - ${DateFormat('d/M/yy').format(_range!.end)}',
+                    ),
+                  ),
+                  if (_range != null ||
+                      _status != 'Semua' ||
+                      _supplierId != null)
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _status = 'Semua';
+                          _supplierId = null;
+                          _range = null;
+                        });
+                        _refresh();
+                      },
+                      child: const Text('Reset'),
+                    ),
+                  if (loading)
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (!loading && purchases.isEmpty)
+                const _AdminEmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  message: 'Tidak ada pembelian yang cocok dengan filter.',
+                ),
+              ...purchases.map((purchase) {
+                final supplier = suppliers
+                    .where((item) => item.id == purchase.supplierId)
+                    .firstOrNull;
+                final due = purchase.status == 'DITERIMA'
+                    ? supplierPurchaseDue(purchase)
+                    : 0;
+                final items = data?.itemsByPurchase[purchase.id] ?? const [];
+                return Card(
+                  child: ExpansionTile(
+                    leading: Icon(
+                      Icons.inventory_2_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: Text(
+                      purchase.purchaseNumber,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      '${supplier?.name ?? 'Supplier'} Â· ${DateFormat('d MMM yyyy', 'id_ID').format(purchase.createdAt)} Â· ${purchase.status} Â· ${due > 0
+                          ? 'Utang ${money.format(due)}'
+                          : purchase.creditApplied > 0
+                          ? 'Kredit dipakai ${money.format(purchase.creditApplied)}'
+                          : 'Lunas'}',
+                    ),
+                    trailing: Text(
+                      money.format(purchase.total),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.print_outlined),
+                        title: const Text('Cetak dokumen pembelian'),
+                        subtitle: const Text(
+                          'Buka pratinjau dan pilih printer atau simpan sebagai PDF.',
+                        ),
+                        onTap: () => _printPurchase(
+                          context,
+                          purchase,
+                          supplier?.name ?? 'Supplier',
+                          items,
+                        ),
+                      ),
+                      if (purchase.status == 'MENUNGGU')
+                        ListTile(
+                          title: const Text(
+                            'Purchase order menunggu persetujuan',
+                          ),
+                          trailing: Wrap(
+                            children: [
+                              TextButton(
+                                onPressed: () async {
+                                  await _cancelOrder(context, db, purchase);
+                                  if (mounted) _refresh();
+                                },
+                                child: const Text('Batalkan'),
+                              ),
+                              FilledButton.tonalIcon(
+                                onPressed: () async {
+                                  await _approveOrder(context, db, purchase);
+                                  if (mounted) _refresh();
+                                },
+                                icon: const Icon(Icons.verified_outlined),
+                                label: const Text('Setujui'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (purchase.status == 'DRAFT')
+                        ListTile(
+                          title: const Text('Draft belum dikirim ke supplier'),
+                          trailing: Wrap(
+                            children: [
+                              TextButton(
+                                onPressed: () async {
+                                  await _cancelOrder(context, db, purchase);
+                                  if (mounted) _refresh();
+                                },
+                                child: const Text('Hapus draft'),
+                              ),
+                              FilledButton.tonalIcon(
+                                onPressed: () async {
+                                  await _submitOrder(context, db, purchase);
+                                  if (mounted) _refresh();
+                                },
+                                icon: const Icon(Icons.send_outlined),
+                                label: const Text('Kirim PO'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (purchase.status == 'DISETUJUI')
+                        ListTile(
+                          title: const Text(
+                            'PO disetujui, stok belum bertambah',
+                          ),
+                          trailing: Wrap(
+                            children: [
+                              TextButton(
+                                onPressed: () async {
+                                  await _cancelOrder(context, db, purchase);
+                                  if (mounted) _refresh();
+                                },
+                                child: const Text('Batalkan'),
+                              ),
+                              FilledButton.tonalIcon(
+                                onPressed: () async {
+                                  await _receiveOrder(context, db, purchase);
+                                  if (mounted) _refresh();
+                                },
+                                icon: const Icon(Icons.inventory_2_outlined),
+                                label: const Text('Terima barang'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (due > 0)
+                        ListTile(
+                          title: const Text('Sisa utang supplier'),
+                          subtitle: Text(money.format(due)),
+                          trailing: FilledButton.tonalIcon(
+                            onPressed: () async {
+                              await _payDebt(context, db, purchase);
+                              if (mounted) _refresh();
+                            },
+                            icon: const Icon(Icons.payments_outlined),
+                            label: const Text('Bayar'),
+                          ),
+                        ),
+                      if (purchase.creditApplied > 0)
+                        ListTile(
+                          title: const Text('Kredit supplier digunakan'),
+                          subtitle: Text(money.format(purchase.creditApplied)),
+                        ),
+                      ...items.map(
+                        (item) => ListTile(
+                          title: Text(item.productName),
+                          subtitle: Text(
+                            '${item.quantity} Ã— ${money.format(item.unitCost)} Â· retur ${item.returnedQuantity}',
+                          ),
+                          trailing: Wrap(
+                            spacing: 4,
+                            children: [
+                              if (purchase.status == 'DITERIMA' &&
+                                  item.returnedQuantity < item.quantity)
+                                IconButton(
+                                  tooltip: 'Retur barang',
+                                  onPressed: () async {
+                                    await _returnItem(context, db, item);
+                                    if (mounted) _refresh();
+                                  },
+                                  icon: const Icon(
+                                    Icons.assignment_return_outlined,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Daftar supplier',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  if (suppliers.isEmpty)
-                    const _AdminEmptyState(
-                      icon: Icons.local_shipping_outlined,
-                      message:
-                          'Tambahkan supplier untuk mulai mencatat pembelian.',
-                    ),
-                  ...suppliers.map(
-                    (supplier) => Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.storefront_outlined),
-                        title: Text(supplier.name),
-                        subtitle: Text(
-                          [
-                                supplier.contactName,
-                                supplier.phone,
-                                supplier.address,
-                              ]
-                              .where((value) => value.trim().isNotEmpty)
-                              .join(' · '),
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'Ubah supplier',
-                          onPressed: () =>
-                              _addSupplier(context, db, existing: supplier),
-                          icon: const Icon(Icons.edit_outlined),
+                );
+              }),
+              if (total > _pageSize)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      OutlinedButton(
+                        onPressed: offset <= 0
+                            ? null
+                            : () => _refresh(
+                                offset: (offset - _pageSize).clamp(0, total),
+                              ),
+                        child: const Text('Sebelumnya'),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Text(
+                          '${offset + 1}-${(offset + purchases.length).clamp(0, total)} dari $total',
                         ),
                       ),
-                    ),
+                      OutlinedButton(
+                        onPressed: offset + _pageSize >= total
+                            ? null
+                            : () => _refresh(offset: offset + _pageSize),
+                        child: const Text('Berikutnya'),
+                      ),
+                    ],
                   ),
-                  StreamBuilder<List<SupplierCredit>>(
-                    stream:
-                        (db.select(db.supplierCredits)..where(
-                              (row) => row.remainingAmount.isBiggerThanValue(0),
-                            ))
-                            .watch(),
-                    builder: (context, creditSnapshot) {
-                      final balances = <int, int>{};
-                      for (final credit
-                          in creditSnapshot.data ?? const <SupplierCredit>[]) {
-                        balances.update(
-                          credit.supplierId,
-                          (amount) => amount + credit.remainingAmount,
-                          ifAbsent: () => credit.remainingAmount,
-                        );
-                      }
-                      final availableCredits = suppliers
-                          .where(
-                            (supplier) => balances.containsKey(supplier.id),
-                          )
-                          .toList();
-                      if (availableCredits.isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-                      return Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Kredit supplier tersedia',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              ...availableCredits.map(
-                                (supplier) => ListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(supplier.name),
-                                  trailing: Text(
-                                    money.format(balances[supplier.id]),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Riwayat pembelian & utang',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  if (purchases.isEmpty)
-                    const _AdminEmptyState(
-                      icon: Icons.receipt_long_outlined,
-                      message: 'Belum ada pembelian yang dicatat.',
-                    ),
-                  ...purchases.map((purchase) {
-                    final supplier = suppliers
-                        .where((item) => item.id == purchase.supplierId)
-                        .firstOrNull;
-                    final due = purchase.status == 'DITERIMA'
-                        ? supplierPurchaseDue(purchase)
-                        : 0;
-                    return FutureBuilder<List<PurchaseItem>>(
-                      future:
-                          (db.select(db.purchaseItems)..where(
-                                (row) => row.purchaseId.equals(purchase.id),
-                              ))
-                              .get(),
-                      builder: (_, itemSnapshot) {
-                        final items = itemSnapshot.data ?? [];
-                        return Card(
-                          child: ExpansionTile(
-                            leading: Icon(
-                              Icons.inventory_2_outlined,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            title: Text(
-                              purchase.purchaseNumber,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${supplier?.name ?? 'Supplier'} · ${DateFormat('d MMM yyyy', 'id_ID').format(purchase.createdAt)} · ${purchase.status} · ${due > 0
-                                  ? 'Utang ${money.format(due)}'
-                                  : purchase.creditApplied > 0
-                                  ? 'Kredit dipakai ${money.format(purchase.creditApplied)}'
-                                  : 'Lunas'}',
-                            ),
-                            trailing: Text(
-                              money.format(purchase.total),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            children: [
-                              ListTile(
-                                leading: const Icon(Icons.print_outlined),
-                                title: const Text('Cetak dokumen pembelian'),
-                                subtitle: const Text(
-                                  'Buka pratinjau dan pilih printer atau simpan sebagai PDF.',
-                                ),
-                                onTap: () => _printPurchase(
-                                  context,
-                                  purchase,
-                                  supplier?.name ?? 'Supplier',
-                                  items,
-                                ),
-                              ),
-                              if (purchase.status == 'MENUNGGU')
-                                ListTile(
-                                  title: const Text(
-                                    'Purchase order menunggu persetujuan',
-                                  ),
-                                  trailing: Wrap(
-                                    children: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            _cancelOrder(context, db, purchase),
-                                        child: const Text('Batalkan'),
-                                      ),
-                                      FilledButton.tonalIcon(
-                                        onPressed: () => _approveOrder(
-                                          context,
-                                          db,
-                                          purchase,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.verified_outlined,
-                                        ),
-                                        label: const Text('Setujui'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              if (purchase.status == 'DRAFT')
-                                ListTile(
-                                  title: const Text(
-                                    'Draft belum dikirim ke supplier',
-                                  ),
-                                  trailing: Wrap(
-                                    children: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            _cancelOrder(context, db, purchase),
-                                        child: const Text('Hapus draft'),
-                                      ),
-                                      FilledButton.tonalIcon(
-                                        onPressed: () =>
-                                            _submitOrder(context, db, purchase),
-                                        icon: const Icon(Icons.send_outlined),
-                                        label: const Text('Kirim PO'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              if (purchase.status == 'DISETUJUI')
-                                ListTile(
-                                  title: const Text(
-                                    'PO disetujui, stok belum bertambah',
-                                  ),
-                                  trailing: Wrap(
-                                    children: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            _cancelOrder(context, db, purchase),
-                                        child: const Text('Batalkan'),
-                                      ),
-                                      FilledButton.tonalIcon(
-                                        onPressed: () => _receiveOrder(
-                                          context,
-                                          db,
-                                          purchase,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.inventory_2_outlined,
-                                        ),
-                                        label: const Text('Terima barang'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              if (due > 0)
-                                ListTile(
-                                  title: const Text('Sisa utang supplier'),
-                                  subtitle: Text(money.format(due)),
-                                  trailing: FilledButton.tonalIcon(
-                                    onPressed: () =>
-                                        _payDebt(context, db, purchase),
-                                    icon: const Icon(Icons.payments_outlined),
-                                    label: const Text('Bayar'),
-                                  ),
-                                ),
-                              if (purchase.creditApplied > 0)
-                                ListTile(
-                                  title: const Text(
-                                    'Kredit supplier digunakan',
-                                  ),
-                                  subtitle: Text(
-                                    money.format(purchase.creditApplied),
-                                  ),
-                                ),
-                              ...items.map(
-                                (item) => ListTile(
-                                  title: Text(item.productName),
-                                  subtitle: Text(
-                                    '${item.quantity} × ${money.format(item.unitCost)} · retur ${item.returnedQuantity}',
-                                  ),
-                                  trailing: Wrap(
-                                    spacing: 4,
-                                    children: [
-                                      if (purchase.status == 'DITERIMA' &&
-                                          item.returnedQuantity < item.quantity)
-                                        IconButton(
-                                          tooltip: 'Retur barang',
-                                          onPressed: () =>
-                                              _returnItem(context, db, item),
-                                          icon: const Icon(
-                                            Icons.assignment_return_outlined,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    );
-                  }),
-                ],
-              );
-            },
+                ),
+            ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildSupplierCreditCard(
+    BuildContext context,
+    List<Supplier> suppliers,
+    Map<int, int> balances,
+    NumberFormat money,
+  ) {
+    final availableCredits = suppliers
+        .where((supplier) => balances.containsKey(supplier.id))
+        .toList();
+    if (availableCredits.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Kredit supplier tersedia',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            ...availableCredits.map(
+              (supplier) => ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(supplier.name),
+                trailing: Text(money.format(balances[supplier.id])),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3359,7 +3715,7 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                         .map(
                           (item) => DropdownMenuItem(
                             value: item.id,
-                            child: Text('${item.name} • stok ${item.stock}'),
+                            child: Text('${item.name} â€¢ stok ${item.stock}'),
                           ),
                         )
                         .toList(),
@@ -3431,7 +3787,7 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                         contentPadding: EdgeInsets.zero,
                         title: Text(product.name),
                         subtitle: Text(
-                          '${line.quantity} × ${NumberFormat.decimalPattern('id_ID').format(line.unitCost)}',
+                          '${line.quantity} Ã— ${NumberFormat.decimalPattern('id_ID').format(line.unitCost)}',
                         ),
                         trailing: IconButton(
                           tooltip: 'Hapus item',
@@ -3740,13 +4096,109 @@ class SupplierPurchaseScreen extends ConsumerWidget {
   }
 }
 
-class ExpenseManagementScreen extends ConsumerWidget {
+class ExpenseManagementScreen extends ConsumerStatefulWidget {
   const ExpenseManagementScreen({super.key, this.showBackButton = true});
 
   final bool showBackButton;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ExpenseManagementScreen> createState() =>
+      _ExpenseManagementScreenState();
+}
+
+class _ExpenseManagementScreenState
+    extends ConsumerState<ExpenseManagementScreen> {
+  static const _pageSize = 50;
+  final _searchController = TextEditingController();
+  String _query = '';
+  String? _category;
+  DateTimeRange? _range;
+  late Future<
+    ({_PagedResult<Expense> page, int todayTotal, List<String> categories})
+  >
+  _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<
+    ({_PagedResult<Expense> page, int todayTotal, List<String> categories})
+  >
+  _load({int offset = 0}) {
+    final db = ref.read(databaseProvider);
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final endExclusive = _range == null
+        ? null
+        : DateTime(
+            _range!.end.year,
+            _range!.end.month,
+            _range!.end.day,
+          ).add(const Duration(days: 1));
+    final start = _range?.start;
+    return Future.wait([
+      db.listExpensesPage(
+        start: start,
+        endExclusive: endExclusive,
+        category: _category,
+        query: _query,
+        limit: _pageSize,
+        offset: offset,
+      ),
+      db.countExpenses(
+        start: start,
+        endExclusive: endExclusive,
+        category: _category,
+        query: _query,
+      ),
+      db.sumExpenses(
+        start: todayStart,
+        endExclusive: todayStart.add(const Duration(days: 1)),
+      ),
+      db.listExpenseCategories(),
+    ]).then(
+      (values) => (
+        page: _PagedResult<Expense>(
+          items: values[0] as List<Expense>,
+          total: values[1] as int,
+          offset: offset,
+        ),
+        todayTotal: values[2] as int,
+        categories: values[3] as List<String>,
+      ),
+    );
+  }
+
+  void _refresh({int offset = 0}) {
+    setState(() {
+      _future = _load(offset: offset);
+    });
+  }
+
+  Future<void> _pickRange() async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDateRange: _range,
+    );
+    if (picked != null) {
+      setState(() => _range = picked);
+      _refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final db = ref.watch(databaseProvider);
     final money = NumberFormat.currency(
       locale: 'id_ID',
@@ -3755,119 +4207,239 @@ class ExpenseManagementScreen extends ConsumerWidget {
     );
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: showBackButton,
+        automaticallyImplyLeading: widget.showBackButton,
         title: const Text('Pengeluaran'),
       ),
-      body: StreamBuilder<List<Expense>>(
-        stream: (db.select(
-          db.expenses,
-        )..orderBy([(row) => OrderingTerm.desc(row.createdAt)])).watch(),
-        builder: (context, snapshot) {
-          final expenses = snapshot.data ?? [];
-          final today = DateTime.now();
-          final todayTotal = expenses
-              .where(
-                (row) =>
-                    row.createdAt.year == today.year &&
-                    row.createdAt.month == today.month &&
-                    row.createdAt.day == today.day,
-              )
-              .fold<int>(0, (sum, row) => sum + row.amount);
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
-            children: [
-              _AdminPageHeader(
-                title: 'Pengeluaran toko',
-                subtitle:
-                    'Catat biaya operasional agar laporan menggambarkan kondisi usaha.',
-                icon: Icons.money_off_csred_outlined,
-                count: 'Hari ini ${money.format(todayTotal)}',
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.icon(
-                  onPressed: () => _addExpense(context, db),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Catat pengeluaran'),
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (expenses.isEmpty)
-                const _AdminEmptyState(
-                  icon: Icons.receipt_long_outlined,
-                  message: 'Belum ada pengeluaran tercatat.',
-                ),
-              ...expenses.map(
-                (expense) => Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer,
-                      child: Icon(
-                        Icons.payments_outlined,
-                        color: Theme.of(context).colorScheme.primary,
+      body:
+          FutureBuilder<
+            ({
+              _PagedResult<Expense> page,
+              int todayTotal,
+              List<String> categories,
+            })
+          >(
+            future: _future,
+            builder: (context, snapshot) {
+              final data = snapshot.data;
+              final expenses = data?.page.items ?? const <Expense>[];
+              final total = data?.page.total ?? 0;
+              final offset = data?.page.offset ?? 0;
+              final categories = data?.categories ?? const <String>[];
+              final loading =
+                  snapshot.connectionState == ConnectionState.waiting;
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+                children: [
+                  _AdminPageHeader(
+                    title: 'Pengeluaran toko',
+                    subtitle:
+                        'Catat biaya operasional agar laporan menggambarkan kondisi usaha.',
+                    icon: Icons.money_off_csred_outlined,
+                    count: 'Hari ini ${money.format(data?.todayTotal ?? 0)}',
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        final saved = await _addExpense(context, db);
+                        if (saved) _refresh();
+                      },
+                      icon: const Icon(Icons.add),
+                      label: const Text('Catat pengeluaran'),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 260,
+                        child: TextField(
+                          controller: _searchController,
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.search),
+                            hintText: 'Cari keterangan/catatan...',
+                            isDense: true,
+                          ),
+                          onSubmitted: (value) {
+                            _query = value.trim();
+                            _refresh();
+                          },
+                        ),
                       ),
+                      DropdownButton<String?>(
+                        value: _category,
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Semua kategori'),
+                          ),
+                          ...categories.map(
+                            (category) => DropdownMenuItem<String?>(
+                              value: category,
+                              child: Text(category),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          setState(() => _category = value);
+                          _refresh();
+                        },
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _pickRange,
+                        icon: const Icon(Icons.date_range_outlined),
+                        label: Text(
+                          _range == null
+                              ? 'Filter tanggal'
+                              : '${DateFormat('d/M/yy').format(_range!.start)} - ${DateFormat('d/M/yy').format(_range!.end)}',
+                        ),
+                      ),
+                      if (_range != null ||
+                          _query.isNotEmpty ||
+                          _category != null)
+                        TextButton(
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _query = '';
+                              _category = null;
+                              _range = null;
+                            });
+                            _refresh();
+                          },
+                          child: const Text('Reset'),
+                        ),
+                      if (loading)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (!loading && expenses.isEmpty)
+                    const _AdminEmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      message:
+                          'Tidak ada pengeluaran yang cocok dengan filter.',
                     ),
-                    title: Text(
-                      expense.description,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      '${expense.category} · ${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(expense.createdAt)}${expense.note.isEmpty ? '' : ' · ${expense.note}'}',
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          money.format(expense.amount),
-                          style: TextStyle(
+                  ...expenses.map(
+                    (expense) => Card(
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.primaryContainer,
+                          child: Icon(
+                            Icons.payments_outlined,
                             color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        PopupMenuButton<String>(
-                          tooltip: 'Aksi pengeluaran',
-                          onSelected: (action) {
-                            if (action == 'edit') {
-                              _addExpense(context, db, existing: expense);
-                            } else {
-                              _deleteExpense(context, db, expense);
-                            }
-                          },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: ListTile(
-                                dense: true,
-                                leading: Icon(Icons.edit_outlined),
-                                title: Text('Ubah'),
+                        title: Text(
+                          expense.description,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          '${expense.category} Â· ${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(expense.createdAt)}${expense.note.isEmpty ? '' : ' Â· ${expense.note}'}',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              money.format(expense.amount),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: ListTile(
-                                dense: true,
-                                leading: Icon(Icons.delete_outline),
-                                title: Text('Hapus'),
-                              ),
+                            PopupMenuButton<String>(
+                              tooltip: 'Aksi pengeluaran',
+                              onSelected: (action) async {
+                                if (action == 'edit') {
+                                  final saved = await _addExpense(
+                                    context,
+                                    db,
+                                    existing: expense,
+                                  );
+                                  if (saved) _refresh();
+                                } else {
+                                  final deleted = await _deleteExpense(
+                                    context,
+                                    db,
+                                    expense,
+                                  );
+                                  if (deleted) _refresh();
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: ListTile(
+                                    dense: true,
+                                    leading: Icon(Icons.edit_outlined),
+                                    title: Text('Ubah'),
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: ListTile(
+                                    dense: true,
+                                    leading: Icon(Icons.delete_outline),
+                                    title: Text('Hapus'),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+                  if (total > _pageSize)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          OutlinedButton(
+                            onPressed: offset <= 0
+                                ? null
+                                : () => _refresh(
+                                    offset: (offset - _pageSize).clamp(
+                                      0,
+                                      total,
+                                    ),
+                                  ),
+                            child: const Text('Sebelumnya'),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Text(
+                              '${offset + 1}-${(offset + expenses.length).clamp(0, total)} dari $total',
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: offset + _pageSize >= total
+                                ? null
+                                : () => _refresh(offset: offset + _pageSize),
+                            child: const Text('Berikutnya'),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
     );
   }
 
-  Future<void> _addExpense(
+  Future<bool> _addExpense(
     BuildContext context,
     AppDatabase db, {
     Expense? existing,
@@ -3954,6 +4526,7 @@ class ExpenseManagementScreen extends ConsumerWidget {
         ),
       ),
     );
+    var success = false;
     if (saved == true) {
       try {
         final expenseAmount = int.tryParse(amount.text);
@@ -3976,6 +4549,7 @@ class ExpenseManagementScreen extends ConsumerWidget {
             note: note.text,
           );
         }
+        success = true;
       } catch (error) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -3987,9 +4561,10 @@ class ExpenseManagementScreen extends ConsumerWidget {
     description.dispose();
     amount.dispose();
     note.dispose();
+    return success;
   }
 
-  Future<void> _deleteExpense(
+  Future<bool> _deleteExpense(
     BuildContext context,
     AppDatabase db,
     Expense expense,
@@ -4011,15 +4586,17 @@ class ExpenseManagementScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true) return false;
     try {
       await db.deleteExpense(expense.id);
+      return true;
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Pengeluaran gagal dihapus: $error')),
         );
       }
+      return false;
     }
   }
 }
