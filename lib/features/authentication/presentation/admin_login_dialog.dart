@@ -1,32 +1,17 @@
-import 'dart:math';
-import 'dart:isolate';
-
-import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/security/password_hasher.dart';
 import '../../../shared/providers.dart';
 
-String _pbkdf2WithIterations((String, String, int) input) {
-  final (password, salt, iterations) = input;
-  final passwordBytes = password.codeUnits;
-  final saltBytes = [...salt.codeUnits, 0, 0, 0, 1];
-  final hmac = Hmac(sha256, passwordBytes);
-  var u = hmac.convert(saltBytes).bytes;
-  var result = List<int>.from(u);
-  for (var i = 1; i < iterations; i++) {
-    u = hmac.convert(u).bytes;
-    for (var j = 0; j < result.length; j++) {
-      result[j] ^= u[j];
-    }
-  }
-  return result
-      .take(32)
-      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-      .join();
-}
+const _decoySalt = '00000000000000000000000000000000';
+
+const _invalidLoginMessage =
+    'Username atau password tidak sesuai. Jika sudah mencapai batas percobaan, '
+    'tunggu 5 menit sebelum mencoba lagi.';
 
 class AdminLoginDialog extends ConsumerStatefulWidget {
   const AdminLoginDialog({super.key});
@@ -77,33 +62,15 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
     }
   }
 
-  static const _pbkdf2Iterations = 120000;
-
-  Future<String> hashPassword(String password, String salt) async =>
-      'pbkdf2:$_pbkdf2Iterations:$salt:${await Isolate.run(() => _pbkdf2WithIterations((password, salt, _pbkdf2Iterations)))}';
-
-  Future<bool> verifyPassword(
-    String password,
-    String salt,
-    String stored,
-  ) async {
-    if (stored.startsWith('pbkdf2:')) {
-      final parts = stored.split(':');
-      if (parts.length != 4) return false;
-      final iterations = int.tryParse(parts[1]);
-      if (iterations == null) return false;
-      final derived = await Isolate.run(
-        () => _pbkdf2WithIterations((password, salt, iterations)),
-      );
-      return parts[3] == derived;
+  Future<void> _matchPasswordWork(String password, String? storedHash) async {
+    final completedWork = storedHash == null
+        ? 0
+        : passwordHashWorkFactor(storedHash);
+    final remainingWork = passwordHashIterations - completedWork;
+    if (remainingWork > 0) {
+      await hashPassword(password, _decoySalt, iterations: remainingWork);
     }
-    return stored == sha256.convert('$salt$password'.codeUnits).toString();
   }
-
-  String _lockMessage(DateTime lockedUntil) =>
-      'Terlalu banyak percobaan. Coba lagi pada '
-      '${lockedUntil.hour.toString().padLeft(2, '0')}:'
-      '${lockedUntil.minute.toString().padLeft(2, '0')}';
 
   Future<void> submit() async {
     if (!(formKey.currentState?.validate() ?? false)) return;
@@ -114,18 +81,15 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
 
     try {
       final database = ref.read(databaseProvider);
+      final password = passwordController.text;
       if (setupMode) {
-        final random = Random.secure();
-        final salt = List.generate(
-          16,
-          (_) => random.nextInt(256),
-        ).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+        final salt = generatePasswordSalt();
         await database
             .into(database.adminAccounts)
             .insert(
               AdminAccountsCompanion.insert(
                 username: usernameController.text.trim(),
-                passwordHash: await hashPassword(passwordController.text, salt),
+                passwordHash: await hashPassword(password, salt),
                 passwordSalt: salt,
               ),
             );
@@ -139,10 +103,11 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
           .adminLockedUntil(username)
           .timeout(const Duration(seconds: 15));
       if (lockedUntil != null) {
+        await _matchPasswordWork(password, null);
         if (!mounted) return;
         setState(() {
           loading = false;
-          error = _lockMessage(lockedUntil);
+          error = _invalidLoginMessage;
         });
         return;
       }
@@ -154,42 +119,32 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
       final valid =
           account != null &&
           await verifyPassword(
-            passwordController.text,
+            password,
             account.passwordSalt,
             account.passwordHash,
           );
+      await _matchPasswordWork(password, account?.passwordHash);
       if (!valid) {
-        final state = await database
+        await database
             .registerFailedAdminLogin(username)
             .timeout(const Duration(seconds: 15));
         if (!mounted) return;
         setState(() {
           loading = false;
-          final lock = state.lockedUntil;
-          if (lock != null) {
-            error = _lockMessage(lock);
-          } else {
-            error = state.failedAttempts > 0
-                ? 'Username atau password tidak sesuai (${state.failedAttempts}/5)'
-                : 'Username atau password tidak sesuai';
-          }
+          error = _invalidLoginMessage;
         });
         return;
       }
       await database
           .clearAdminLoginFailures(username)
           .timeout(const Duration(seconds: 15));
-      final adminAccount = account;
-      if (!adminAccount.passwordHash.startsWith('pbkdf2:')) {
+      if (passwordHashNeedsRehash(account.passwordHash)) {
         await (database.update(
           database.adminAccounts,
-        )..where((tbl) => tbl.id.equals(adminAccount.id))).write(
+        )..where((tbl) => tbl.id.equals(account.id))).write(
           AdminAccountsCompanion(
             passwordHash: Value(
-              await hashPassword(
-                passwordController.text,
-                adminAccount.passwordSalt,
-              ),
+              await hashPassword(password, account.passwordSalt),
             ),
           ),
         );
@@ -257,22 +212,41 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
                 ),
               TextFormField(
                 controller: usernameController,
+                autofocus: true,
+                textInputAction: TextInputAction.next,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(maximumUsernameLength),
+                ],
                 decoration: const InputDecoration(
                   labelText: 'Username',
                   prefixIcon: Icon(Icons.person_outline),
                 ),
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Username wajib diisi'
-                    : null,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Username wajib diisi';
+                  }
+                  if (value.trim().length > maximumUsernameLength) {
+                    return 'Username maksimal $maximumUsernameLength karakter';
+                  }
+                  return null;
+                },
+                onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: passwordController,
                 obscureText: obscure,
+                textInputAction: TextInputAction.done,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(maximumPasswordLength),
+                ],
                 decoration: InputDecoration(
                   labelText: 'Password',
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
+                    tooltip: obscure
+                        ? 'Tampilkan password'
+                        : 'Sembunyikan password',
                     onPressed: () => setState(() => obscure = !obscure),
                     icon: Icon(
                       obscure ? Icons.visibility_off : Icons.visibility,
@@ -283,8 +257,11 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
                   if (value == null || value.isEmpty) {
                     return 'Password wajib diisi';
                   }
-                  if (setupMode && value.length < 8) {
-                    return 'Password minimal 8 karakter';
+                  if (value.length > maximumPasswordLength) {
+                    return 'Password maksimal $maximumPasswordLength karakter';
+                  }
+                  if (setupMode && value.length < minimumPasswordLength) {
+                    return 'Password minimal $minimumPasswordLength karakter';
                   }
                   return null;
                 },
@@ -292,7 +269,28 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
-                Text(error!, style: TextStyle(color: Colors.red.shade700)),
+                Semantics(
+                  liveRegion: true,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ],
           ),

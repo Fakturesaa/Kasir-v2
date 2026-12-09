@@ -16,6 +16,7 @@ import 'package:printing/printing.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/csv_safety.dart';
 import '../../../core/utils/product_import_limits.dart';
 import '../../../core/utils/sales_analytics.dart';
 import '../../../shared/providers.dart';
@@ -436,8 +437,6 @@ class ProductManagementScreen extends ConsumerWidget {
     )..orderBy([(row) => OrderingTerm.asc(row.sku)])).get();
     final categories = await db.select(db.categories).get();
     final names = {for (final row in categories) row.id: row.name};
-    String quote(Object? value) =>
-        '"${(value ?? '').toString().replaceAll('"', '""')}"';
     final lines = <String>[
       'SKU,Barcode,Nama,Kategori,Harga Modal,Harga Jual,Harga Grosir,Stok,Stok Minimum,Satuan,Deskripsi,Status,Kedaluwarsa,Grup Varian,Nilai Varian,Foto Path',
       ...products.map(
@@ -458,7 +457,7 @@ class ProductManagementScreen extends ConsumerWidget {
           product.variantGroup ?? '',
           product.variantLabel ?? '',
           product.imagePath ?? '',
-        ].map(quote).join(','),
+        ].map(csvCell).join(','),
       ),
     ];
     if (!context.mounted) return;
@@ -2558,25 +2557,21 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
     final expenses = data.expenses;
     final purchases = data.purchases;
     final categoryTotals = _salesByCategory(data.items);
-    String csvValue(Object value) {
-      final text = value.toString().replaceAll('"', '""');
-      return '"$text"';
-    }
 
     final rows = <String>[
       'Nomor,Tanggal,Subtotal,Diskon,Pajak,Total,Bayar,Kembalian,Metode,Status',
       ...transactions.map(
         (transaction) => [
-          csvValue(transaction.transactionNumber),
-          csvValue(transaction.createdAt.toIso8601String()),
-          csvValue(transaction.subtotal),
-          csvValue(transaction.discount),
-          csvValue(transaction.tax),
-          csvValue(transaction.total),
-          csvValue(transaction.paidAmount),
-          csvValue(transaction.changeAmount),
-          csvValue(transaction.paymentMethod),
-          csvValue(transaction.status),
+          csvCell(transaction.transactionNumber),
+          csvCell(transaction.createdAt.toIso8601String()),
+          csvCell(transaction.subtotal),
+          csvCell(transaction.discount),
+          csvCell(transaction.tax),
+          csvCell(transaction.total),
+          csvCell(transaction.paidAmount),
+          csvCell(transaction.changeAmount),
+          csvCell(transaction.paymentMethod),
+          csvCell(transaction.status),
         ].join(','),
       ),
       '',
@@ -2584,9 +2579,9 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
       'Kategori,Unit,Nilai item',
       ...categoryTotals.entries.map(
         (entry) => [
-          csvValue(entry.key),
-          csvValue(entry.value.quantity),
-          csvValue(entry.value.sales),
+          csvCell(entry.key),
+          csvCell(entry.value.quantity),
+          csvCell(entry.value.sales),
         ].join(','),
       ),
       '',
@@ -2594,11 +2589,11 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
       'Kategori,Keterangan,Tanggal,Nominal,Catatan',
       ...expenses.map(
         (expense) => [
-          csvValue(expense.category),
-          csvValue(expense.description),
-          csvValue(expense.createdAt.toIso8601String()),
-          csvValue(expense.amount),
-          csvValue(expense.note),
+          csvCell(expense.category),
+          csvCell(expense.description),
+          csvCell(expense.createdAt.toIso8601String()),
+          csvCell(expense.amount),
+          csvCell(expense.note),
         ].join(','),
       ),
       '',
@@ -2606,15 +2601,15 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
       'Nomor,Tanggal,Total,Dibayar,Kredit supplier,Utang,Status',
       ...purchases.map(
         (purchase) => [
-          csvValue(purchase.purchaseNumber),
-          csvValue(purchase.createdAt.toIso8601String()),
-          csvValue(purchase.total),
-          csvValue(purchase.paidAmount),
-          csvValue(purchase.creditApplied),
-          csvValue(
+          csvCell(purchase.purchaseNumber),
+          csvCell(purchase.createdAt.toIso8601String()),
+          csvCell(purchase.total),
+          csvCell(purchase.paidAmount),
+          csvCell(purchase.creditApplied),
+          csvCell(
             purchase.status == 'DITERIMA' ? supplierPurchaseDue(purchase) : 0,
           ),
-          csvValue(purchase.status),
+          csvCell(purchase.status),
         ].join(','),
       ),
     ];
