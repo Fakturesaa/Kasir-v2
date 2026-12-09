@@ -4038,15 +4038,58 @@ class _SettingsFormState extends State<_SettingsForm> {
     return p.join(directory.path, 'kasir_backup.sqlite');
   }
 
-  Future<void> _backupDatabase() async {
-    try {
-      final support = await getApplicationSupportDirectory();
-      final source = File(p.join(support.path, 'kasir_local.sqlite'));
-      if (!await source.exists()) {
-        throw Exception('Database utama belum tersedia');
+  Future<File?> _findValidBackup() async {
+    final path = await _backupPath();
+    final primary = File(path);
+    final previous = File('$path.previous');
+    if (await primary.exists()) {
+      try {
+        await AppDatabase.validateBackup(primary);
+        return primary;
+      } catch (error) {
+        if (!await previous.exists()) rethrow;
+        await AppDatabase.validateBackup(previous);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Backup utama tidak valid; memakai cadangan sebelumnya: $error',
+              ),
+            ),
+          );
+        }
+        return previous;
       }
+    }
+    if (await previous.exists()) {
+      await AppDatabase.validateBackup(previous);
+      return previous;
+    }
+    return null;
+  }
+
+  Future<void> _backupDatabase() async {
+    File? temporary;
+    try {
       final destination = File(await _backupPath());
-      await source.copy(destination.path);
+      temporary = File(
+        '${destination.path}.tmp.${DateTime.now().microsecondsSinceEpoch}',
+      );
+      final previous = File('${destination.path}.previous');
+      await widget.db.createBackupSnapshot(temporary);
+      await AppDatabase.validateBackup(temporary);
+      if (await previous.exists()) await previous.delete();
+      if (await destination.exists()) {
+        await destination.rename(previous.path);
+      }
+      try {
+        await temporary.rename(destination.path);
+      } catch (_) {
+        if (!await destination.exists() && await previous.exists()) {
+          await previous.rename(destination.path);
+        }
+        rethrow;
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Backup disimpan ke ${destination.path}')),
@@ -4058,46 +4101,115 @@ class _SettingsFormState extends State<_SettingsForm> {
           context,
         ).showSnackBar(SnackBar(content: Text('Backup gagal: $error')));
       }
+    } finally {
+      if (temporary != null && await temporary.exists()) {
+        await temporary.delete();
+      }
     }
   }
 
   Future<void> _restoreDatabase() async {
-    final backup = File(await _backupPath());
-    if (!await backup.exists()) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('File backup belum tersedia')),
-        );
+    File? staging;
+    try {
+      final backup = await _findValidBackup();
+      if (backup == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('File backup belum tersedia')),
+          );
+        }
+        return;
       }
-      return;
-    }
-    if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Restore database?'),
-        content: const Text(
-          'Data saat ini akan diganti dengan backup terakhir. Aplikasi akan ditutup setelah restore.',
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Restore database?'),
+          content: Text(
+            'Data saat ini akan diganti dengan ${p.basename(backup.path)}. '
+            'Salinan database saat ini akan disimpan sebelum restore. '
+            'Aplikasi akan ditutup setelah restore.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Restore'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Restore'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await widget.db.close();
-    final support = await getApplicationSupportDirectory();
-    final target = File(p.join(support.path, 'kasir_local.sqlite'));
-    await target.parent.create(recursive: true);
-    await backup.copy(target.path);
-    await SystemNavigator.pop();
+      );
+      if (confirmed != true) return;
+
+      final support = await getApplicationSupportDirectory();
+      final documents = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now().microsecondsSinceEpoch;
+      final target = File(p.join(support.path, 'kasir_local.sqlite'));
+      staging = File(p.join(support.path, 'kasir_local.restore.$timestamp'));
+      final recovery = File(p.join(support.path, 'kasir_local.before_restore'));
+      final recoverySnapshot = File(
+        p.join(documents.path, 'kasir_before_restore_$timestamp.sqlite'),
+      );
+      await widget.db.createBackupSnapshot(recoverySnapshot);
+      await AppDatabase.validateBackup(recoverySnapshot);
+      await backup.copy(staging.path);
+      await AppDatabase.validateBackup(staging);
+      await widget.db.close();
+
+      var targetMoved = false;
+      var replacementInstalled = false;
+      try {
+        if (await target.exists()) {
+          if (await recovery.exists()) await recovery.delete();
+          await target.rename(recovery.path);
+          targetMoved = true;
+        }
+        await staging.rename(target.path);
+        replacementInstalled = true;
+        await AppDatabase.validateBackup(target);
+      } catch (error) {
+        if (replacementInstalled && await target.exists()) {
+          await target.delete();
+        }
+        if (targetMoved && await recovery.exists()) {
+          await recovery.rename(target.path);
+        }
+        if (mounted) {
+          await showDialog<void>(
+            context: context,
+            builder: (_) => AlertDialog(
+              title: const Text('Restore gagal'),
+              content: Text(
+                'Database sebelumnya dipulihkan. Tutup lalu buka kembali '
+                'aplikasi. Detail: $error',
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Tutup aplikasi'),
+                ),
+              ],
+            ),
+          );
+        }
+        await SystemNavigator.pop();
+        return;
+      }
+      await SystemNavigator.pop();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Restore gagal: $error')));
+      }
+    } finally {
+      if (staging != null && await staging.exists()) {
+        await staging.delete();
+      }
+    }
   }
 
   @override

@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 part 'app_database.g.dart';
 
@@ -221,9 +222,53 @@ class Expenses extends Table {
   ],
 )
 class AppDatabase extends _$AppDatabase {
+  static const schemaVersionNumber = 13;
+
   AppDatabase() : super(_openConnection());
 
   AppDatabase.forTesting(super.e);
+
+  Future<void> createBackupSnapshot(File destination) async {
+    if (await destination.exists()) {
+      throw FileSystemException(
+        'File backup tujuan sudah ada',
+        destination.path,
+      );
+    }
+    await destination.parent.create(recursive: true);
+    await customStatement('VACUUM INTO ?', [destination.path]);
+  }
+
+  static Future<void> validateBackup(File backup) async {
+    if (!await backup.exists()) {
+      throw FileSystemException('File backup tidak ditemukan', backup.path);
+    }
+    final validationDatabase = sqlite.sqlite3.open(
+      backup.path,
+      mode: sqlite.OpenMode.readOnly,
+    );
+    try {
+      final result = validationDatabase.select('PRAGMA integrity_check');
+      if (result.length != 1 || result.single['integrity_check'] != 'ok') {
+        throw StateError('Integritas database backup tidak valid');
+      }
+      final version = validationDatabase
+          .select('PRAGMA user_version')
+          .single['user_version'];
+      if (version is! int || version <= 0 || version > schemaVersionNumber) {
+        throw StateError('Versi database backup tidak didukung');
+      }
+      final tables = validationDatabase
+          .select("SELECT name FROM sqlite_master WHERE type = 'table'")
+          .map((row) => row['name'])
+          .toSet();
+      if (!tables.containsAll(['products', 'transactions', 'store_settings'])) {
+        throw StateError('File bukan backup database POS yang valid');
+      }
+    } finally {
+      validationDatabase.close();
+    }
+  }
 
   Future<SaleReceipt> createSale({
     required String transactionNumber,
@@ -901,7 +946,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => schemaVersionNumber;
 
   @override
   MigrationStrategy get migration {
