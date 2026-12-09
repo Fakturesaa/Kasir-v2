@@ -67,6 +67,14 @@ void main() {
       await oldDatabase.customStatement(
         'ALTER TABLE purchases DROP COLUMN credit_applied',
       );
+      // The schema is created at the latest version, so strip the columns
+      // added after version 12 before pretending this file is a v12 database.
+      await oldDatabase.customStatement(
+        'ALTER TABLE admin_accounts DROP COLUMN failed_attempts',
+      );
+      await oldDatabase.customStatement(
+        'ALTER TABLE admin_accounts DROP COLUMN locked_until',
+      );
       await oldDatabase.customStatement('PRAGMA user_version = 12');
       await oldDatabase.close();
       oldDatabaseClosed = true;
@@ -92,6 +100,8 @@ void main() {
       expect(products, hasLength(15));
       expect(store.storeName, 'Nama Sebelumnya');
       expect(admin.username, 'admin-lama');
+      expect(admin.failedAttempts, 0);
+      expect(admin.lockedUntil, equals(null));
       expect(transaction.transactionNumber, 'POS-OLD-001');
       expect(supplierCredit.amount, 10000);
       expect(supplierCredit.remainingAmount, 10000);

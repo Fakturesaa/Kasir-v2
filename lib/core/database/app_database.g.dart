@@ -1307,6 +1307,29 @@ class $AdminAccountsTable extends AdminAccounts
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _failedAttemptsMeta = const VerificationMeta(
+    'failedAttempts',
+  );
+  @override
+  late final GeneratedColumn<int> failedAttempts = GeneratedColumn<int>(
+    'failed_attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lockedUntilMeta = const VerificationMeta(
+    'lockedUntil',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lockedUntil = GeneratedColumn<DateTime>(
+    'locked_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1325,6 +1348,8 @@ class $AdminAccountsTable extends AdminAccounts
     username,
     passwordHash,
     passwordSalt,
+    failedAttempts,
+    lockedUntil,
     createdAt,
   ];
   @override
@@ -1372,6 +1397,24 @@ class $AdminAccountsTable extends AdminAccounts
     } else if (isInserting) {
       context.missing(_passwordSaltMeta);
     }
+    if (data.containsKey('failed_attempts')) {
+      context.handle(
+        _failedAttemptsMeta,
+        failedAttempts.isAcceptableOrUnknown(
+          data['failed_attempts']!,
+          _failedAttemptsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('locked_until')) {
+      context.handle(
+        _lockedUntilMeta,
+        lockedUntil.isAcceptableOrUnknown(
+          data['locked_until']!,
+          _lockedUntilMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1403,6 +1446,14 @@ class $AdminAccountsTable extends AdminAccounts
         DriftSqlType.string,
         data['${effectivePrefix}password_salt'],
       )!,
+      failedAttempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}failed_attempts'],
+      )!,
+      lockedUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}locked_until'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1421,12 +1472,16 @@ class AdminAccount extends DataClass implements Insertable<AdminAccount> {
   final String username;
   final String passwordHash;
   final String passwordSalt;
+  final int failedAttempts;
+  final DateTime? lockedUntil;
   final DateTime createdAt;
   const AdminAccount({
     required this.id,
     required this.username,
     required this.passwordHash,
     required this.passwordSalt,
+    required this.failedAttempts,
+    this.lockedUntil,
     required this.createdAt,
   });
   @override
@@ -1436,6 +1491,10 @@ class AdminAccount extends DataClass implements Insertable<AdminAccount> {
     map['username'] = Variable<String>(username);
     map['password_hash'] = Variable<String>(passwordHash);
     map['password_salt'] = Variable<String>(passwordSalt);
+    map['failed_attempts'] = Variable<int>(failedAttempts);
+    if (!nullToAbsent || lockedUntil != null) {
+      map['locked_until'] = Variable<DateTime>(lockedUntil);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -1446,6 +1505,10 @@ class AdminAccount extends DataClass implements Insertable<AdminAccount> {
       username: Value(username),
       passwordHash: Value(passwordHash),
       passwordSalt: Value(passwordSalt),
+      failedAttempts: Value(failedAttempts),
+      lockedUntil: lockedUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lockedUntil),
       createdAt: Value(createdAt),
     );
   }
@@ -1460,6 +1523,8 @@ class AdminAccount extends DataClass implements Insertable<AdminAccount> {
       username: serializer.fromJson<String>(json['username']),
       passwordHash: serializer.fromJson<String>(json['passwordHash']),
       passwordSalt: serializer.fromJson<String>(json['passwordSalt']),
+      failedAttempts: serializer.fromJson<int>(json['failedAttempts']),
+      lockedUntil: serializer.fromJson<DateTime?>(json['lockedUntil']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -1471,6 +1536,8 @@ class AdminAccount extends DataClass implements Insertable<AdminAccount> {
       'username': serializer.toJson<String>(username),
       'passwordHash': serializer.toJson<String>(passwordHash),
       'passwordSalt': serializer.toJson<String>(passwordSalt),
+      'failedAttempts': serializer.toJson<int>(failedAttempts),
+      'lockedUntil': serializer.toJson<DateTime?>(lockedUntil),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -1480,12 +1547,16 @@ class AdminAccount extends DataClass implements Insertable<AdminAccount> {
     String? username,
     String? passwordHash,
     String? passwordSalt,
+    int? failedAttempts,
+    Value<DateTime?> lockedUntil = const Value.absent(),
     DateTime? createdAt,
   }) => AdminAccount(
     id: id ?? this.id,
     username: username ?? this.username,
     passwordHash: passwordHash ?? this.passwordHash,
     passwordSalt: passwordSalt ?? this.passwordSalt,
+    failedAttempts: failedAttempts ?? this.failedAttempts,
+    lockedUntil: lockedUntil.present ? lockedUntil.value : this.lockedUntil,
     createdAt: createdAt ?? this.createdAt,
   );
   AdminAccount copyWithCompanion(AdminAccountsCompanion data) {
@@ -1498,6 +1569,12 @@ class AdminAccount extends DataClass implements Insertable<AdminAccount> {
       passwordSalt: data.passwordSalt.present
           ? data.passwordSalt.value
           : this.passwordSalt,
+      failedAttempts: data.failedAttempts.present
+          ? data.failedAttempts.value
+          : this.failedAttempts,
+      lockedUntil: data.lockedUntil.present
+          ? data.lockedUntil.value
+          : this.lockedUntil,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -1509,14 +1586,23 @@ class AdminAccount extends DataClass implements Insertable<AdminAccount> {
           ..write('username: $username, ')
           ..write('passwordHash: $passwordHash, ')
           ..write('passwordSalt: $passwordSalt, ')
+          ..write('failedAttempts: $failedAttempts, ')
+          ..write('lockedUntil: $lockedUntil, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, username, passwordHash, passwordSalt, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    username,
+    passwordHash,
+    passwordSalt,
+    failedAttempts,
+    lockedUntil,
+    createdAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1525,6 +1611,8 @@ class AdminAccount extends DataClass implements Insertable<AdminAccount> {
           other.username == this.username &&
           other.passwordHash == this.passwordHash &&
           other.passwordSalt == this.passwordSalt &&
+          other.failedAttempts == this.failedAttempts &&
+          other.lockedUntil == this.lockedUntil &&
           other.createdAt == this.createdAt);
 }
 
@@ -1533,12 +1621,16 @@ class AdminAccountsCompanion extends UpdateCompanion<AdminAccount> {
   final Value<String> username;
   final Value<String> passwordHash;
   final Value<String> passwordSalt;
+  final Value<int> failedAttempts;
+  final Value<DateTime?> lockedUntil;
   final Value<DateTime> createdAt;
   const AdminAccountsCompanion({
     this.id = const Value.absent(),
     this.username = const Value.absent(),
     this.passwordHash = const Value.absent(),
     this.passwordSalt = const Value.absent(),
+    this.failedAttempts = const Value.absent(),
+    this.lockedUntil = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   AdminAccountsCompanion.insert({
@@ -1546,6 +1638,8 @@ class AdminAccountsCompanion extends UpdateCompanion<AdminAccount> {
     required String username,
     required String passwordHash,
     required String passwordSalt,
+    this.failedAttempts = const Value.absent(),
+    this.lockedUntil = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : username = Value(username),
        passwordHash = Value(passwordHash),
@@ -1555,6 +1649,8 @@ class AdminAccountsCompanion extends UpdateCompanion<AdminAccount> {
     Expression<String>? username,
     Expression<String>? passwordHash,
     Expression<String>? passwordSalt,
+    Expression<int>? failedAttempts,
+    Expression<DateTime>? lockedUntil,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -1562,6 +1658,8 @@ class AdminAccountsCompanion extends UpdateCompanion<AdminAccount> {
       if (username != null) 'username': username,
       if (passwordHash != null) 'password_hash': passwordHash,
       if (passwordSalt != null) 'password_salt': passwordSalt,
+      if (failedAttempts != null) 'failed_attempts': failedAttempts,
+      if (lockedUntil != null) 'locked_until': lockedUntil,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -1571,6 +1669,8 @@ class AdminAccountsCompanion extends UpdateCompanion<AdminAccount> {
     Value<String>? username,
     Value<String>? passwordHash,
     Value<String>? passwordSalt,
+    Value<int>? failedAttempts,
+    Value<DateTime?>? lockedUntil,
     Value<DateTime>? createdAt,
   }) {
     return AdminAccountsCompanion(
@@ -1578,6 +1678,8 @@ class AdminAccountsCompanion extends UpdateCompanion<AdminAccount> {
       username: username ?? this.username,
       passwordHash: passwordHash ?? this.passwordHash,
       passwordSalt: passwordSalt ?? this.passwordSalt,
+      failedAttempts: failedAttempts ?? this.failedAttempts,
+      lockedUntil: lockedUntil ?? this.lockedUntil,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -1597,6 +1699,12 @@ class AdminAccountsCompanion extends UpdateCompanion<AdminAccount> {
     if (passwordSalt.present) {
       map['password_salt'] = Variable<String>(passwordSalt.value);
     }
+    if (failedAttempts.present) {
+      map['failed_attempts'] = Variable<int>(failedAttempts.value);
+    }
+    if (lockedUntil.present) {
+      map['locked_until'] = Variable<DateTime>(lockedUntil.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1610,6 +1718,8 @@ class AdminAccountsCompanion extends UpdateCompanion<AdminAccount> {
           ..write('username: $username, ')
           ..write('passwordHash: $passwordHash, ')
           ..write('passwordSalt: $passwordSalt, ')
+          ..write('failedAttempts: $failedAttempts, ')
+          ..write('lockedUntil: $lockedUntil, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -8352,6 +8462,8 @@ typedef $$AdminAccountsTableCreateCompanionBuilder =
       required String username,
       required String passwordHash,
       required String passwordSalt,
+      Value<int> failedAttempts,
+      Value<DateTime?> lockedUntil,
       Value<DateTime> createdAt,
     });
 typedef $$AdminAccountsTableUpdateCompanionBuilder =
@@ -8360,6 +8472,8 @@ typedef $$AdminAccountsTableUpdateCompanionBuilder =
       Value<String> username,
       Value<String> passwordHash,
       Value<String> passwordSalt,
+      Value<int> failedAttempts,
+      Value<DateTime?> lockedUntil,
       Value<DateTime> createdAt,
     });
 
@@ -8389,6 +8503,16 @@ class $$AdminAccountsTableFilterComposer
 
   ColumnFilters<String> get passwordSalt => $composableBuilder(
     column: $table.passwordSalt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get failedAttempts => $composableBuilder(
+    column: $table.failedAttempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lockedUntil => $composableBuilder(
+    column: $table.lockedUntil,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8427,6 +8551,16 @@ class $$AdminAccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get failedAttempts => $composableBuilder(
+    column: $table.failedAttempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lockedUntil => $composableBuilder(
+    column: $table.lockedUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -8455,6 +8589,16 @@ class $$AdminAccountsTableAnnotationComposer
 
   GeneratedColumn<String> get passwordSalt => $composableBuilder(
     column: $table.passwordSalt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get failedAttempts => $composableBuilder(
+    column: $table.failedAttempts,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lockedUntil => $composableBuilder(
+    column: $table.lockedUntil,
     builder: (column) => column,
   );
 
@@ -8497,12 +8641,16 @@ class $$AdminAccountsTableTableManager
                 Value<String> username = const Value.absent(),
                 Value<String> passwordHash = const Value.absent(),
                 Value<String> passwordSalt = const Value.absent(),
+                Value<int> failedAttempts = const Value.absent(),
+                Value<DateTime?> lockedUntil = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => AdminAccountsCompanion(
                 id: id,
                 username: username,
                 passwordHash: passwordHash,
                 passwordSalt: passwordSalt,
+                failedAttempts: failedAttempts,
+                lockedUntil: lockedUntil,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -8511,12 +8659,16 @@ class $$AdminAccountsTableTableManager
                 required String username,
                 required String passwordHash,
                 required String passwordSalt,
+                Value<int> failedAttempts = const Value.absent(),
+                Value<DateTime?> lockedUntil = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => AdminAccountsCompanion.insert(
                 id: id,
                 username: username,
                 passwordHash: passwordHash,
                 passwordSalt: passwordSalt,
+                failedAttempts: failedAttempts,
+                lockedUntil: lockedUntil,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0

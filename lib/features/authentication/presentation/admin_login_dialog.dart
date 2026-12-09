@@ -44,8 +44,6 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
   bool loading = true;
   bool accountCheckFailed = false;
   String? error;
-  int failedAttempts = 0;
-  DateTime? lockedUntil;
 
   @override
   void initState() {
@@ -102,19 +100,13 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
     return stored == sha256.convert('$salt$password'.codeUnits).toString();
   }
 
+  String _lockMessage(DateTime lockedUntil) =>
+      'Terlalu banyak percobaan. Coba lagi pada '
+      '${lockedUntil.hour.toString().padLeft(2, '0')}:'
+      '${lockedUntil.minute.toString().padLeft(2, '0')}';
+
   Future<void> submit() async {
     if (!(formKey.currentState?.validate() ?? false)) return;
-    if (lockedUntil != null && DateTime.now().isBefore(lockedUntil!)) {
-      setState(() {
-        error =
-            'Terlalu banyak percobaan. Coba lagi pada ${lockedUntil!.hour.toString().padLeft(2, '0')}:${lockedUntil!.minute.toString().padLeft(2, '0')}';
-      });
-      return;
-    }
-    if (lockedUntil != null && !DateTime.now().isBefore(lockedUntil!)) {
-      lockedUntil = null;
-      failedAttempts = 0;
-    }
     setState(() {
       loading = true;
       error = null;
@@ -142,10 +134,21 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
         return;
       }
 
+      final username = usernameController.text.trim();
+      final lockedUntil = await database
+          .adminLockedUntil(username)
+          .timeout(const Duration(seconds: 15));
+      if (lockedUntil != null) {
+        if (!mounted) return;
+        setState(() {
+          loading = false;
+          error = _lockMessage(lockedUntil);
+        });
+        return;
+      }
       final account =
-          await (database.select(database.adminAccounts)..where(
-                (tbl) => tbl.username.equals(usernameController.text.trim()),
-              ))
+          await (database.select(database.adminAccounts)
+                ..where((tbl) => tbl.username.equals(username)))
               .getSingleOrNull()
               .timeout(const Duration(seconds: 15));
       final valid =
@@ -156,20 +159,26 @@ class _AdminLoginDialogState extends ConsumerState<AdminLoginDialog> {
             account.passwordHash,
           );
       if (!valid) {
-        failedAttempts++;
+        final state = await database
+            .registerFailedAdminLogin(username)
+            .timeout(const Duration(seconds: 15));
         if (!mounted) return;
         setState(() {
           loading = false;
-          if (failedAttempts >= 5) {
-            lockedUntil = DateTime.now().add(const Duration(minutes: 5));
-            error = 'Terlalu banyak percobaan. Coba lagi dalam 5 menit';
+          final lock = state.lockedUntil;
+          if (lock != null) {
+            error = _lockMessage(lock);
           } else {
-            error = 'Username atau password tidak sesuai ($failedAttempts/5)';
+            error = state.failedAttempts > 0
+                ? 'Username atau password tidak sesuai (${state.failedAttempts}/5)'
+                : 'Username atau password tidak sesuai';
           }
         });
         return;
       }
-      failedAttempts = 0;
+      await database
+          .clearAdminLoginFailures(username)
+          .timeout(const Duration(seconds: 15));
       final adminAccount = account;
       if (!adminAccount.passwordHash.startsWith('pbkdf2:')) {
         await (database.update(
