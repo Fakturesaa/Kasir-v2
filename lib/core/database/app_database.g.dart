@@ -4622,6 +4622,18 @@ class $PurchasesTable extends Purchases
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _creditAppliedMeta = const VerificationMeta(
+    'creditApplied',
+  );
+  @override
+  late final GeneratedColumn<int> creditApplied = GeneratedColumn<int>(
+    'credit_applied',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
@@ -4651,6 +4663,7 @@ class $PurchasesTable extends Purchases
     supplierId,
     total,
     paidAmount,
+    creditApplied,
     status,
     createdAt,
   ];
@@ -4702,6 +4715,15 @@ class $PurchasesTable extends Purchases
         paidAmount.isAcceptableOrUnknown(data['paid_amount']!, _paidAmountMeta),
       );
     }
+    if (data.containsKey('credit_applied')) {
+      context.handle(
+        _creditAppliedMeta,
+        creditApplied.isAcceptableOrUnknown(
+          data['credit_applied']!,
+          _creditAppliedMeta,
+        ),
+      );
+    }
     if (data.containsKey('status')) {
       context.handle(
         _statusMeta,
@@ -4743,6 +4765,10 @@ class $PurchasesTable extends Purchases
         DriftSqlType.int,
         data['${effectivePrefix}paid_amount'],
       )!,
+      creditApplied: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}credit_applied'],
+      )!,
       status: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}status'],
@@ -4766,6 +4792,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
   final int supplierId;
   final int total;
   final int paidAmount;
+  final int creditApplied;
   final String status;
   final DateTime createdAt;
   const Purchase({
@@ -4774,6 +4801,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
     required this.supplierId,
     required this.total,
     required this.paidAmount,
+    required this.creditApplied,
     required this.status,
     required this.createdAt,
   });
@@ -4785,6 +4813,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
     map['supplier_id'] = Variable<int>(supplierId);
     map['total'] = Variable<int>(total);
     map['paid_amount'] = Variable<int>(paidAmount);
+    map['credit_applied'] = Variable<int>(creditApplied);
     map['status'] = Variable<String>(status);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
@@ -4797,6 +4826,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
       supplierId: Value(supplierId),
       total: Value(total),
       paidAmount: Value(paidAmount),
+      creditApplied: Value(creditApplied),
       status: Value(status),
       createdAt: Value(createdAt),
     );
@@ -4813,6 +4843,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
       supplierId: serializer.fromJson<int>(json['supplierId']),
       total: serializer.fromJson<int>(json['total']),
       paidAmount: serializer.fromJson<int>(json['paidAmount']),
+      creditApplied: serializer.fromJson<int>(json['creditApplied']),
       status: serializer.fromJson<String>(json['status']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -4826,6 +4857,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
       'supplierId': serializer.toJson<int>(supplierId),
       'total': serializer.toJson<int>(total),
       'paidAmount': serializer.toJson<int>(paidAmount),
+      'creditApplied': serializer.toJson<int>(creditApplied),
       'status': serializer.toJson<String>(status),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -4837,6 +4869,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
     int? supplierId,
     int? total,
     int? paidAmount,
+    int? creditApplied,
     String? status,
     DateTime? createdAt,
   }) => Purchase(
@@ -4845,6 +4878,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
     supplierId: supplierId ?? this.supplierId,
     total: total ?? this.total,
     paidAmount: paidAmount ?? this.paidAmount,
+    creditApplied: creditApplied ?? this.creditApplied,
     status: status ?? this.status,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -4861,6 +4895,9 @@ class Purchase extends DataClass implements Insertable<Purchase> {
       paidAmount: data.paidAmount.present
           ? data.paidAmount.value
           : this.paidAmount,
+      creditApplied: data.creditApplied.present
+          ? data.creditApplied.value
+          : this.creditApplied,
       status: data.status.present ? data.status.value : this.status,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -4874,6 +4911,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
           ..write('supplierId: $supplierId, ')
           ..write('total: $total, ')
           ..write('paidAmount: $paidAmount, ')
+          ..write('creditApplied: $creditApplied, ')
           ..write('status: $status, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -4887,6 +4925,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
     supplierId,
     total,
     paidAmount,
+    creditApplied,
     status,
     createdAt,
   );
@@ -4899,6 +4938,7 @@ class Purchase extends DataClass implements Insertable<Purchase> {
           other.supplierId == this.supplierId &&
           other.total == this.total &&
           other.paidAmount == this.paidAmount &&
+          other.creditApplied == this.creditApplied &&
           other.status == this.status &&
           other.createdAt == this.createdAt);
 }
@@ -4909,6 +4949,7 @@ class PurchasesCompanion extends UpdateCompanion<Purchase> {
   final Value<int> supplierId;
   final Value<int> total;
   final Value<int> paidAmount;
+  final Value<int> creditApplied;
   final Value<String> status;
   final Value<DateTime> createdAt;
   const PurchasesCompanion({
@@ -4917,6 +4958,7 @@ class PurchasesCompanion extends UpdateCompanion<Purchase> {
     this.supplierId = const Value.absent(),
     this.total = const Value.absent(),
     this.paidAmount = const Value.absent(),
+    this.creditApplied = const Value.absent(),
     this.status = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
@@ -4926,6 +4968,7 @@ class PurchasesCompanion extends UpdateCompanion<Purchase> {
     required int supplierId,
     required int total,
     this.paidAmount = const Value.absent(),
+    this.creditApplied = const Value.absent(),
     this.status = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : purchaseNumber = Value(purchaseNumber),
@@ -4937,6 +4980,7 @@ class PurchasesCompanion extends UpdateCompanion<Purchase> {
     Expression<int>? supplierId,
     Expression<int>? total,
     Expression<int>? paidAmount,
+    Expression<int>? creditApplied,
     Expression<String>? status,
     Expression<DateTime>? createdAt,
   }) {
@@ -4946,6 +4990,7 @@ class PurchasesCompanion extends UpdateCompanion<Purchase> {
       if (supplierId != null) 'supplier_id': supplierId,
       if (total != null) 'total': total,
       if (paidAmount != null) 'paid_amount': paidAmount,
+      if (creditApplied != null) 'credit_applied': creditApplied,
       if (status != null) 'status': status,
       if (createdAt != null) 'created_at': createdAt,
     });
@@ -4957,6 +5002,7 @@ class PurchasesCompanion extends UpdateCompanion<Purchase> {
     Value<int>? supplierId,
     Value<int>? total,
     Value<int>? paidAmount,
+    Value<int>? creditApplied,
     Value<String>? status,
     Value<DateTime>? createdAt,
   }) {
@@ -4966,6 +5012,7 @@ class PurchasesCompanion extends UpdateCompanion<Purchase> {
       supplierId: supplierId ?? this.supplierId,
       total: total ?? this.total,
       paidAmount: paidAmount ?? this.paidAmount,
+      creditApplied: creditApplied ?? this.creditApplied,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -4989,6 +5036,9 @@ class PurchasesCompanion extends UpdateCompanion<Purchase> {
     if (paidAmount.present) {
       map['paid_amount'] = Variable<int>(paidAmount.value);
     }
+    if (creditApplied.present) {
+      map['credit_applied'] = Variable<int>(creditApplied.value);
+    }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
@@ -5006,6 +5056,7 @@ class PurchasesCompanion extends UpdateCompanion<Purchase> {
           ..write('supplierId: $supplierId, ')
           ..write('total: $total, ')
           ..write('paidAmount: $paidAmount, ')
+          ..write('creditApplied: $creditApplied, ')
           ..write('status: $status, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -5880,6 +5931,831 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPayment> {
   }
 }
 
+class $SupplierCreditsTable extends SupplierCredits
+    with TableInfo<$SupplierCreditsTable, SupplierCredit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SupplierCreditsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _supplierIdMeta = const VerificationMeta(
+    'supplierId',
+  );
+  @override
+  late final GeneratedColumn<int> supplierId = GeneratedColumn<int>(
+    'supplier_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES suppliers (id)',
+    ),
+  );
+  static const VerificationMeta _purchaseIdMeta = const VerificationMeta(
+    'purchaseId',
+  );
+  @override
+  late final GeneratedColumn<int> purchaseId = GeneratedColumn<int>(
+    'purchase_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES purchases (id)',
+    ),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _remainingAmountMeta = const VerificationMeta(
+    'remainingAmount',
+  );
+  @override
+  late final GeneratedColumn<int> remainingAmount = GeneratedColumn<int>(
+    'remaining_amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    supplierId,
+    purchaseId,
+    amount,
+    remainingAmount,
+    note,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'supplier_credits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SupplierCredit> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('supplier_id')) {
+      context.handle(
+        _supplierIdMeta,
+        supplierId.isAcceptableOrUnknown(data['supplier_id']!, _supplierIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_supplierIdMeta);
+    }
+    if (data.containsKey('purchase_id')) {
+      context.handle(
+        _purchaseIdMeta,
+        purchaseId.isAcceptableOrUnknown(data['purchase_id']!, _purchaseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_purchaseIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('remaining_amount')) {
+      context.handle(
+        _remainingAmountMeta,
+        remainingAmount.isAcceptableOrUnknown(
+          data['remaining_amount']!,
+          _remainingAmountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_remainingAmountMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SupplierCredit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SupplierCredit(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      supplierId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}supplier_id'],
+      )!,
+      purchaseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}purchase_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      remainingAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remaining_amount'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SupplierCreditsTable createAlias(String alias) {
+    return $SupplierCreditsTable(attachedDatabase, alias);
+  }
+}
+
+class SupplierCredit extends DataClass implements Insertable<SupplierCredit> {
+  final int id;
+  final int supplierId;
+  final int purchaseId;
+  final int amount;
+  final int remainingAmount;
+  final String note;
+  final DateTime createdAt;
+  const SupplierCredit({
+    required this.id,
+    required this.supplierId,
+    required this.purchaseId,
+    required this.amount,
+    required this.remainingAmount,
+    required this.note,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['supplier_id'] = Variable<int>(supplierId);
+    map['purchase_id'] = Variable<int>(purchaseId);
+    map['amount'] = Variable<int>(amount);
+    map['remaining_amount'] = Variable<int>(remainingAmount);
+    map['note'] = Variable<String>(note);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SupplierCreditsCompanion toCompanion(bool nullToAbsent) {
+    return SupplierCreditsCompanion(
+      id: Value(id),
+      supplierId: Value(supplierId),
+      purchaseId: Value(purchaseId),
+      amount: Value(amount),
+      remainingAmount: Value(remainingAmount),
+      note: Value(note),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SupplierCredit.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SupplierCredit(
+      id: serializer.fromJson<int>(json['id']),
+      supplierId: serializer.fromJson<int>(json['supplierId']),
+      purchaseId: serializer.fromJson<int>(json['purchaseId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      remainingAmount: serializer.fromJson<int>(json['remainingAmount']),
+      note: serializer.fromJson<String>(json['note']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'supplierId': serializer.toJson<int>(supplierId),
+      'purchaseId': serializer.toJson<int>(purchaseId),
+      'amount': serializer.toJson<int>(amount),
+      'remainingAmount': serializer.toJson<int>(remainingAmount),
+      'note': serializer.toJson<String>(note),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SupplierCredit copyWith({
+    int? id,
+    int? supplierId,
+    int? purchaseId,
+    int? amount,
+    int? remainingAmount,
+    String? note,
+    DateTime? createdAt,
+  }) => SupplierCredit(
+    id: id ?? this.id,
+    supplierId: supplierId ?? this.supplierId,
+    purchaseId: purchaseId ?? this.purchaseId,
+    amount: amount ?? this.amount,
+    remainingAmount: remainingAmount ?? this.remainingAmount,
+    note: note ?? this.note,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SupplierCredit copyWithCompanion(SupplierCreditsCompanion data) {
+    return SupplierCredit(
+      id: data.id.present ? data.id.value : this.id,
+      supplierId: data.supplierId.present
+          ? data.supplierId.value
+          : this.supplierId,
+      purchaseId: data.purchaseId.present
+          ? data.purchaseId.value
+          : this.purchaseId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      remainingAmount: data.remainingAmount.present
+          ? data.remainingAmount.value
+          : this.remainingAmount,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SupplierCredit(')
+          ..write('id: $id, ')
+          ..write('supplierId: $supplierId, ')
+          ..write('purchaseId: $purchaseId, ')
+          ..write('amount: $amount, ')
+          ..write('remainingAmount: $remainingAmount, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    supplierId,
+    purchaseId,
+    amount,
+    remainingAmount,
+    note,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SupplierCredit &&
+          other.id == this.id &&
+          other.supplierId == this.supplierId &&
+          other.purchaseId == this.purchaseId &&
+          other.amount == this.amount &&
+          other.remainingAmount == this.remainingAmount &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt);
+}
+
+class SupplierCreditsCompanion extends UpdateCompanion<SupplierCredit> {
+  final Value<int> id;
+  final Value<int> supplierId;
+  final Value<int> purchaseId;
+  final Value<int> amount;
+  final Value<int> remainingAmount;
+  final Value<String> note;
+  final Value<DateTime> createdAt;
+  const SupplierCreditsCompanion({
+    this.id = const Value.absent(),
+    this.supplierId = const Value.absent(),
+    this.purchaseId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.remainingAmount = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  SupplierCreditsCompanion.insert({
+    this.id = const Value.absent(),
+    required int supplierId,
+    required int purchaseId,
+    required int amount,
+    required int remainingAmount,
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : supplierId = Value(supplierId),
+       purchaseId = Value(purchaseId),
+       amount = Value(amount),
+       remainingAmount = Value(remainingAmount);
+  static Insertable<SupplierCredit> custom({
+    Expression<int>? id,
+    Expression<int>? supplierId,
+    Expression<int>? purchaseId,
+    Expression<int>? amount,
+    Expression<int>? remainingAmount,
+    Expression<String>? note,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (supplierId != null) 'supplier_id': supplierId,
+      if (purchaseId != null) 'purchase_id': purchaseId,
+      if (amount != null) 'amount': amount,
+      if (remainingAmount != null) 'remaining_amount': remainingAmount,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  SupplierCreditsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? supplierId,
+    Value<int>? purchaseId,
+    Value<int>? amount,
+    Value<int>? remainingAmount,
+    Value<String>? note,
+    Value<DateTime>? createdAt,
+  }) {
+    return SupplierCreditsCompanion(
+      id: id ?? this.id,
+      supplierId: supplierId ?? this.supplierId,
+      purchaseId: purchaseId ?? this.purchaseId,
+      amount: amount ?? this.amount,
+      remainingAmount: remainingAmount ?? this.remainingAmount,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (supplierId.present) {
+      map['supplier_id'] = Variable<int>(supplierId.value);
+    }
+    if (purchaseId.present) {
+      map['purchase_id'] = Variable<int>(purchaseId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (remainingAmount.present) {
+      map['remaining_amount'] = Variable<int>(remainingAmount.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SupplierCreditsCompanion(')
+          ..write('id: $id, ')
+          ..write('supplierId: $supplierId, ')
+          ..write('purchaseId: $purchaseId, ')
+          ..write('amount: $amount, ')
+          ..write('remainingAmount: $remainingAmount, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SupplierCreditApplicationsTable extends SupplierCreditApplications
+    with
+        TableInfo<$SupplierCreditApplicationsTable, SupplierCreditApplication> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SupplierCreditApplicationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _creditIdMeta = const VerificationMeta(
+    'creditId',
+  );
+  @override
+  late final GeneratedColumn<int> creditId = GeneratedColumn<int>(
+    'credit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES supplier_credits (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _purchaseIdMeta = const VerificationMeta(
+    'purchaseId',
+  );
+  @override
+  late final GeneratedColumn<int> purchaseId = GeneratedColumn<int>(
+    'purchase_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES purchases (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    creditId,
+    purchaseId,
+    amount,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'supplier_credit_applications';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SupplierCreditApplication> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('credit_id')) {
+      context.handle(
+        _creditIdMeta,
+        creditId.isAcceptableOrUnknown(data['credit_id']!, _creditIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_creditIdMeta);
+    }
+    if (data.containsKey('purchase_id')) {
+      context.handle(
+        _purchaseIdMeta,
+        purchaseId.isAcceptableOrUnknown(data['purchase_id']!, _purchaseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_purchaseIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SupplierCreditApplication map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SupplierCreditApplication(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      creditId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}credit_id'],
+      )!,
+      purchaseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}purchase_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SupplierCreditApplicationsTable createAlias(String alias) {
+    return $SupplierCreditApplicationsTable(attachedDatabase, alias);
+  }
+}
+
+class SupplierCreditApplication extends DataClass
+    implements Insertable<SupplierCreditApplication> {
+  final int id;
+  final int creditId;
+  final int purchaseId;
+  final int amount;
+  final DateTime createdAt;
+  const SupplierCreditApplication({
+    required this.id,
+    required this.creditId,
+    required this.purchaseId,
+    required this.amount,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['credit_id'] = Variable<int>(creditId);
+    map['purchase_id'] = Variable<int>(purchaseId);
+    map['amount'] = Variable<int>(amount);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SupplierCreditApplicationsCompanion toCompanion(bool nullToAbsent) {
+    return SupplierCreditApplicationsCompanion(
+      id: Value(id),
+      creditId: Value(creditId),
+      purchaseId: Value(purchaseId),
+      amount: Value(amount),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SupplierCreditApplication.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SupplierCreditApplication(
+      id: serializer.fromJson<int>(json['id']),
+      creditId: serializer.fromJson<int>(json['creditId']),
+      purchaseId: serializer.fromJson<int>(json['purchaseId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'creditId': serializer.toJson<int>(creditId),
+      'purchaseId': serializer.toJson<int>(purchaseId),
+      'amount': serializer.toJson<int>(amount),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SupplierCreditApplication copyWith({
+    int? id,
+    int? creditId,
+    int? purchaseId,
+    int? amount,
+    DateTime? createdAt,
+  }) => SupplierCreditApplication(
+    id: id ?? this.id,
+    creditId: creditId ?? this.creditId,
+    purchaseId: purchaseId ?? this.purchaseId,
+    amount: amount ?? this.amount,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SupplierCreditApplication copyWithCompanion(
+    SupplierCreditApplicationsCompanion data,
+  ) {
+    return SupplierCreditApplication(
+      id: data.id.present ? data.id.value : this.id,
+      creditId: data.creditId.present ? data.creditId.value : this.creditId,
+      purchaseId: data.purchaseId.present
+          ? data.purchaseId.value
+          : this.purchaseId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SupplierCreditApplication(')
+          ..write('id: $id, ')
+          ..write('creditId: $creditId, ')
+          ..write('purchaseId: $purchaseId, ')
+          ..write('amount: $amount, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, creditId, purchaseId, amount, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SupplierCreditApplication &&
+          other.id == this.id &&
+          other.creditId == this.creditId &&
+          other.purchaseId == this.purchaseId &&
+          other.amount == this.amount &&
+          other.createdAt == this.createdAt);
+}
+
+class SupplierCreditApplicationsCompanion
+    extends UpdateCompanion<SupplierCreditApplication> {
+  final Value<int> id;
+  final Value<int> creditId;
+  final Value<int> purchaseId;
+  final Value<int> amount;
+  final Value<DateTime> createdAt;
+  const SupplierCreditApplicationsCompanion({
+    this.id = const Value.absent(),
+    this.creditId = const Value.absent(),
+    this.purchaseId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  SupplierCreditApplicationsCompanion.insert({
+    this.id = const Value.absent(),
+    required int creditId,
+    required int purchaseId,
+    required int amount,
+    this.createdAt = const Value.absent(),
+  }) : creditId = Value(creditId),
+       purchaseId = Value(purchaseId),
+       amount = Value(amount);
+  static Insertable<SupplierCreditApplication> custom({
+    Expression<int>? id,
+    Expression<int>? creditId,
+    Expression<int>? purchaseId,
+    Expression<int>? amount,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (creditId != null) 'credit_id': creditId,
+      if (purchaseId != null) 'purchase_id': purchaseId,
+      if (amount != null) 'amount': amount,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  SupplierCreditApplicationsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? creditId,
+    Value<int>? purchaseId,
+    Value<int>? amount,
+    Value<DateTime>? createdAt,
+  }) {
+    return SupplierCreditApplicationsCompanion(
+      id: id ?? this.id,
+      creditId: creditId ?? this.creditId,
+      purchaseId: purchaseId ?? this.purchaseId,
+      amount: amount ?? this.amount,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (creditId.present) {
+      map['credit_id'] = Variable<int>(creditId.value);
+    }
+    if (purchaseId.present) {
+      map['purchase_id'] = Variable<int>(purchaseId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SupplierCreditApplicationsCompanion(')
+          ..write('id: $id, ')
+          ..write('creditId: $creditId, ')
+          ..write('purchaseId: $purchaseId, ')
+          ..write('amount: $amount, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -6298,6 +7174,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SupplierPaymentsTable supplierPayments = $SupplierPaymentsTable(
     this,
   );
+  late final $SupplierCreditsTable supplierCredits = $SupplierCreditsTable(
+    this,
+  );
+  late final $SupplierCreditApplicationsTable supplierCreditApplications =
+      $SupplierCreditApplicationsTable(this);
   late final $ExpensesTable expenses = $ExpensesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -6316,6 +7197,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     purchases,
     purchaseItems,
     supplierPayments,
+    supplierCredits,
+    supplierCreditApplications,
     expenses,
   ];
   @override
@@ -6333,6 +7216,24 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('supplier_payments', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'supplier_credits',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('supplier_credit_applications', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'purchases',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('supplier_credit_applications', kind: UpdateKind.delete),
+      ],
     ),
   ]);
 }
@@ -9472,6 +10373,26 @@ final class $$SuppliersTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$SupplierCreditsTable, List<SupplierCredit>>
+  _supplierCreditsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.supplierCredits,
+    aliasName: 'suppliers__id__supplier_credits__supplier_id',
+  );
+
+  $$SupplierCreditsTableProcessedTableManager get supplierCreditsRefs {
+    final manager = $$SupplierCreditsTableTableManager(
+      $_db,
+      $_db.supplierCredits,
+    ).filter((f) => f.supplierId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _supplierCreditsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SuppliersTableFilterComposer
@@ -9529,6 +10450,31 @@ class $$SuppliersTableFilterComposer
           }) => $$PurchasesTableFilterComposer(
             $db: $db,
             $table: $db.purchases,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> supplierCreditsRefs(
+    Expression<bool> Function($$SupplierCreditsTableFilterComposer f) f,
+  ) {
+    final $$SupplierCreditsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.supplierCredits,
+      getReferencedColumn: (t) => t.supplierId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SupplierCreditsTableFilterComposer(
+            $db: $db,
+            $table: $db.supplierCredits,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9632,6 +10578,31 @@ class $$SuppliersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> supplierCreditsRefs<T extends Object>(
+    Expression<T> Function($$SupplierCreditsTableAnnotationComposer a) f,
+  ) {
+    final $$SupplierCreditsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.supplierCredits,
+      getReferencedColumn: (t) => t.supplierId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SupplierCreditsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.supplierCredits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SuppliersTableTableManager
@@ -9647,7 +10618,7 @@ class $$SuppliersTableTableManager
           $$SuppliersTableUpdateCompanionBuilder,
           (Supplier, $$SuppliersTableReferences),
           Supplier,
-          PrefetchHooks Function({bool purchasesRefs})
+          PrefetchHooks Function({bool purchasesRefs, bool supplierCreditsRefs})
         > {
   $$SuppliersTableTableManager(_$AppDatabase db, $SuppliersTable table)
     : super(
@@ -9700,37 +10671,61 @@ class $$SuppliersTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({purchasesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (purchasesRefs) db.purchases],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (purchasesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Supplier,
-                      $SuppliersTable,
-                      Purchase,
-                      $PurchasesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$SuppliersTableReferences
-                          ._purchasesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$SuppliersTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).purchasesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'supplier_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({purchasesRefs = false, supplierCreditsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (purchasesRefs) db.purchases,
+                    if (supplierCreditsRefs) db.supplierCredits,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (purchasesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Supplier,
+                          $SuppliersTable,
+                          Purchase,
+                          $PurchasesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SuppliersTableReferences
+                              ._purchasesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SuppliersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).purchasesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'supplier_id',
+                          typedResults: items,
+                        ),
+                      if (supplierCreditsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Supplier,
+                          $SuppliersTable,
+                          SupplierCredit,
+                          $SupplierCreditsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SuppliersTableReferences
+                              ._supplierCreditsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SuppliersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).supplierCreditsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'supplier_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -9747,7 +10742,7 @@ typedef $$SuppliersTableProcessedTableManager =
       $$SuppliersTableUpdateCompanionBuilder,
       (Supplier, $$SuppliersTableReferences),
       Supplier,
-      PrefetchHooks Function({bool purchasesRefs})
+      PrefetchHooks Function({bool purchasesRefs, bool supplierCreditsRefs})
     >;
 typedef $$PurchasesTableCreateCompanionBuilder =
     PurchasesCompanion Function({
@@ -9756,6 +10751,7 @@ typedef $$PurchasesTableCreateCompanionBuilder =
       required int supplierId,
       required int total,
       Value<int> paidAmount,
+      Value<int> creditApplied,
       Value<String> status,
       Value<DateTime> createdAt,
     });
@@ -9766,6 +10762,7 @@ typedef $$PurchasesTableUpdateCompanionBuilder =
       Value<int> supplierId,
       Value<int> total,
       Value<int> paidAmount,
+      Value<int> creditApplied,
       Value<String> status,
       Value<DateTime> createdAt,
     });
@@ -9828,6 +10825,51 @@ final class $$PurchasesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$SupplierCreditsTable, List<SupplierCredit>>
+  _supplierCreditsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.supplierCredits,
+    aliasName: 'purchases__id__supplier_credits__purchase_id',
+  );
+
+  $$SupplierCreditsTableProcessedTableManager get supplierCreditsRefs {
+    final manager = $$SupplierCreditsTableTableManager(
+      $_db,
+      $_db.supplierCredits,
+    ).filter((f) => f.purchaseId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _supplierCreditsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $SupplierCreditApplicationsTable,
+    List<SupplierCreditApplication>
+  >
+  _supplierCreditApplicationsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.supplierCreditApplications,
+        aliasName: 'purchases__id__supplier_credit_applications__purchase_id',
+      );
+
+  $$SupplierCreditApplicationsTableProcessedTableManager
+  get supplierCreditApplicationsRefs {
+    final manager = $$SupplierCreditApplicationsTableTableManager(
+      $_db,
+      $_db.supplierCreditApplications,
+    ).filter((f) => f.purchaseId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _supplierCreditApplicationsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$PurchasesTableFilterComposer
@@ -9856,6 +10898,11 @@ class $$PurchasesTableFilterComposer
 
   ColumnFilters<int> get paidAmount => $composableBuilder(
     column: $table.paidAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get creditApplied => $composableBuilder(
+    column: $table.creditApplied,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9941,6 +10988,58 @@ class $$PurchasesTableFilterComposer
     );
     return f(composer);
   }
+
+  Expression<bool> supplierCreditsRefs(
+    Expression<bool> Function($$SupplierCreditsTableFilterComposer f) f,
+  ) {
+    final $$SupplierCreditsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.supplierCredits,
+      getReferencedColumn: (t) => t.purchaseId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SupplierCreditsTableFilterComposer(
+            $db: $db,
+            $table: $db.supplierCredits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> supplierCreditApplicationsRefs(
+    Expression<bool> Function($$SupplierCreditApplicationsTableFilterComposer f)
+    f,
+  ) {
+    final $$SupplierCreditApplicationsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.supplierCreditApplications,
+          getReferencedColumn: (t) => t.purchaseId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierCreditApplicationsTableFilterComposer(
+                $db: $db,
+                $table: $db.supplierCreditApplications,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$PurchasesTableOrderingComposer
@@ -9969,6 +11068,11 @@ class $$PurchasesTableOrderingComposer
 
   ColumnOrderings<int> get paidAmount => $composableBuilder(
     column: $table.paidAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get creditApplied => $composableBuilder(
+    column: $table.creditApplied,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -10028,6 +11132,11 @@ class $$PurchasesTableAnnotationComposer
 
   GeneratedColumn<int> get paidAmount => $composableBuilder(
     column: $table.paidAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get creditApplied => $composableBuilder(
+    column: $table.creditApplied,
     builder: (column) => column,
   );
 
@@ -10109,6 +11218,60 @@ class $$PurchasesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> supplierCreditsRefs<T extends Object>(
+    Expression<T> Function($$SupplierCreditsTableAnnotationComposer a) f,
+  ) {
+    final $$SupplierCreditsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.supplierCredits,
+      getReferencedColumn: (t) => t.purchaseId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SupplierCreditsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.supplierCredits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> supplierCreditApplicationsRefs<T extends Object>(
+    Expression<T> Function(
+      $$SupplierCreditApplicationsTableAnnotationComposer a,
+    )
+    f,
+  ) {
+    final $$SupplierCreditApplicationsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.supplierCreditApplications,
+          getReferencedColumn: (t) => t.purchaseId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierCreditApplicationsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.supplierCreditApplications,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$PurchasesTableTableManager
@@ -10128,6 +11291,8 @@ class $$PurchasesTableTableManager
             bool supplierId,
             bool purchaseItemsRefs,
             bool supplierPaymentsRefs,
+            bool supplierCreditsRefs,
+            bool supplierCreditApplicationsRefs,
           })
         > {
   $$PurchasesTableTableManager(_$AppDatabase db, $PurchasesTable table)
@@ -10148,6 +11313,7 @@ class $$PurchasesTableTableManager
                 Value<int> supplierId = const Value.absent(),
                 Value<int> total = const Value.absent(),
                 Value<int> paidAmount = const Value.absent(),
+                Value<int> creditApplied = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => PurchasesCompanion(
@@ -10156,6 +11322,7 @@ class $$PurchasesTableTableManager
                 supplierId: supplierId,
                 total: total,
                 paidAmount: paidAmount,
+                creditApplied: creditApplied,
                 status: status,
                 createdAt: createdAt,
               ),
@@ -10166,6 +11333,7 @@ class $$PurchasesTableTableManager
                 required int supplierId,
                 required int total,
                 Value<int> paidAmount = const Value.absent(),
+                Value<int> creditApplied = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => PurchasesCompanion.insert(
@@ -10174,6 +11342,7 @@ class $$PurchasesTableTableManager
                 supplierId: supplierId,
                 total: total,
                 paidAmount: paidAmount,
+                creditApplied: creditApplied,
                 status: status,
                 createdAt: createdAt,
               ),
@@ -10190,12 +11359,17 @@ class $$PurchasesTableTableManager
                 supplierId = false,
                 purchaseItemsRefs = false,
                 supplierPaymentsRefs = false,
+                supplierCreditsRefs = false,
+                supplierCreditApplicationsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (purchaseItemsRefs) db.purchaseItems,
                     if (supplierPaymentsRefs) db.supplierPayments,
+                    if (supplierCreditsRefs) db.supplierCredits,
+                    if (supplierCreditApplicationsRefs)
+                      db.supplierCreditApplications,
                   ],
                   addJoins:
                       <
@@ -10271,6 +11445,46 @@ class $$PurchasesTableTableManager
                           referencedColumn: 'purchase_id',
                           typedResults: items,
                         ),
+                      if (supplierCreditsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Purchase,
+                          $PurchasesTable,
+                          SupplierCredit,
+                          $SupplierCreditsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PurchasesTableReferences
+                              ._supplierCreditsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PurchasesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).supplierCreditsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'purchase_id',
+                          typedResults: items,
+                        ),
+                      if (supplierCreditApplicationsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Purchase,
+                          $PurchasesTable,
+                          SupplierCreditApplication,
+                          $SupplierCreditApplicationsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PurchasesTableReferences
+                              ._supplierCreditApplicationsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PurchasesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).supplierCreditApplicationsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'purchase_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -10295,6 +11509,8 @@ typedef $$PurchasesTableProcessedTableManager =
         bool supplierId,
         bool purchaseItemsRefs,
         bool supplierPaymentsRefs,
+        bool supplierCreditsRefs,
+        bool supplierCreditApplicationsRefs,
       })
     >;
 typedef $$PurchaseItemsTableCreateCompanionBuilder =
@@ -11079,6 +12295,1002 @@ typedef $$SupplierPaymentsTableProcessedTableManager =
       SupplierPayment,
       PrefetchHooks Function({bool purchaseId})
     >;
+typedef $$SupplierCreditsTableCreateCompanionBuilder =
+    SupplierCreditsCompanion Function({
+      Value<int> id,
+      required int supplierId,
+      required int purchaseId,
+      required int amount,
+      required int remainingAmount,
+      Value<String> note,
+      Value<DateTime> createdAt,
+    });
+typedef $$SupplierCreditsTableUpdateCompanionBuilder =
+    SupplierCreditsCompanion Function({
+      Value<int> id,
+      Value<int> supplierId,
+      Value<int> purchaseId,
+      Value<int> amount,
+      Value<int> remainingAmount,
+      Value<String> note,
+      Value<DateTime> createdAt,
+    });
+
+final class $$SupplierCreditsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $SupplierCreditsTable, SupplierCredit> {
+  $$SupplierCreditsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SuppliersTable _supplierIdTable(_$AppDatabase db) =>
+      db.suppliers.createAlias('supplier_credits__supplier_id__suppliers__id');
+
+  $$SuppliersTableProcessedTableManager get supplierId {
+    final $_column = $_itemColumn<int>('supplier_id')!;
+
+    final manager = $$SuppliersTableTableManager(
+      $_db,
+      $_db.suppliers,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_supplierIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $PurchasesTable _purchaseIdTable(_$AppDatabase db) =>
+      db.purchases.createAlias('supplier_credits__purchase_id__purchases__id');
+
+  $$PurchasesTableProcessedTableManager get purchaseId {
+    final $_column = $_itemColumn<int>('purchase_id')!;
+
+    final manager = $$PurchasesTableTableManager(
+      $_db,
+      $_db.purchases,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_purchaseIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $SupplierCreditApplicationsTable,
+    List<SupplierCreditApplication>
+  >
+  _supplierCreditApplicationsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.supplierCreditApplications,
+        aliasName:
+            'supplier_credits__id__supplier_credit_applications__credit_id',
+      );
+
+  $$SupplierCreditApplicationsTableProcessedTableManager
+  get supplierCreditApplicationsRefs {
+    final manager = $$SupplierCreditApplicationsTableTableManager(
+      $_db,
+      $_db.supplierCreditApplications,
+    ).filter((f) => f.creditId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _supplierCreditApplicationsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SupplierCreditsTableFilterComposer
+    extends Composer<_$AppDatabase, $SupplierCreditsTable> {
+  $$SupplierCreditsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remainingAmount => $composableBuilder(
+    column: $table.remainingAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SuppliersTableFilterComposer get supplierId {
+    final $$SuppliersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.supplierId,
+      referencedTable: $db.suppliers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SuppliersTableFilterComposer(
+            $db: $db,
+            $table: $db.suppliers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PurchasesTableFilterComposer get purchaseId {
+    final $$PurchasesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.purchaseId,
+      referencedTable: $db.purchases,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PurchasesTableFilterComposer(
+            $db: $db,
+            $table: $db.purchases,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> supplierCreditApplicationsRefs(
+    Expression<bool> Function($$SupplierCreditApplicationsTableFilterComposer f)
+    f,
+  ) {
+    final $$SupplierCreditApplicationsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.supplierCreditApplications,
+          getReferencedColumn: (t) => t.creditId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierCreditApplicationsTableFilterComposer(
+                $db: $db,
+                $table: $db.supplierCreditApplications,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$SupplierCreditsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SupplierCreditsTable> {
+  $$SupplierCreditsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remainingAmount => $composableBuilder(
+    column: $table.remainingAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SuppliersTableOrderingComposer get supplierId {
+    final $$SuppliersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.supplierId,
+      referencedTable: $db.suppliers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SuppliersTableOrderingComposer(
+            $db: $db,
+            $table: $db.suppliers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PurchasesTableOrderingComposer get purchaseId {
+    final $$PurchasesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.purchaseId,
+      referencedTable: $db.purchases,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PurchasesTableOrderingComposer(
+            $db: $db,
+            $table: $db.purchases,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SupplierCreditsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SupplierCreditsTable> {
+  $$SupplierCreditsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<int> get remainingAmount => $composableBuilder(
+    column: $table.remainingAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SuppliersTableAnnotationComposer get supplierId {
+    final $$SuppliersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.supplierId,
+      referencedTable: $db.suppliers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SuppliersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.suppliers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PurchasesTableAnnotationComposer get purchaseId {
+    final $$PurchasesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.purchaseId,
+      referencedTable: $db.purchases,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PurchasesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.purchases,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> supplierCreditApplicationsRefs<T extends Object>(
+    Expression<T> Function(
+      $$SupplierCreditApplicationsTableAnnotationComposer a,
+    )
+    f,
+  ) {
+    final $$SupplierCreditApplicationsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.supplierCreditApplications,
+          getReferencedColumn: (t) => t.creditId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SupplierCreditApplicationsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.supplierCreditApplications,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$SupplierCreditsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SupplierCreditsTable,
+          SupplierCredit,
+          $$SupplierCreditsTableFilterComposer,
+          $$SupplierCreditsTableOrderingComposer,
+          $$SupplierCreditsTableAnnotationComposer,
+          $$SupplierCreditsTableCreateCompanionBuilder,
+          $$SupplierCreditsTableUpdateCompanionBuilder,
+          (SupplierCredit, $$SupplierCreditsTableReferences),
+          SupplierCredit,
+          PrefetchHooks Function({
+            bool supplierId,
+            bool purchaseId,
+            bool supplierCreditApplicationsRefs,
+          })
+        > {
+  $$SupplierCreditsTableTableManager(
+    _$AppDatabase db,
+    $SupplierCreditsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SupplierCreditsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SupplierCreditsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SupplierCreditsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> supplierId = const Value.absent(),
+                Value<int> purchaseId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<int> remainingAmount = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => SupplierCreditsCompanion(
+                id: id,
+                supplierId: supplierId,
+                purchaseId: purchaseId,
+                amount: amount,
+                remainingAmount: remainingAmount,
+                note: note,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int supplierId,
+                required int purchaseId,
+                required int amount,
+                required int remainingAmount,
+                Value<String> note = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => SupplierCreditsCompanion.insert(
+                id: id,
+                supplierId: supplierId,
+                purchaseId: purchaseId,
+                amount: amount,
+                remainingAmount: remainingAmount,
+                note: note,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SupplierCreditsTable, SupplierCredit>(table),
+                  $$SupplierCreditsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                supplierId = false,
+                purchaseId = false,
+                supplierCreditApplicationsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (supplierCreditApplicationsRefs)
+                      db.supplierCreditApplications,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (supplierId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.supplierId,
+                                    referencedTable:
+                                        $$SupplierCreditsTableReferences
+                                            ._supplierIdTable(db),
+                                    referencedColumn:
+                                        $$SupplierCreditsTableReferences
+                                            ._supplierIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (purchaseId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.purchaseId,
+                                    referencedTable:
+                                        $$SupplierCreditsTableReferences
+                                            ._purchaseIdTable(db),
+                                    referencedColumn:
+                                        $$SupplierCreditsTableReferences
+                                            ._purchaseIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (supplierCreditApplicationsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SupplierCredit,
+                          $SupplierCreditsTable,
+                          SupplierCreditApplication,
+                          $SupplierCreditApplicationsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SupplierCreditsTableReferences
+                              ._supplierCreditApplicationsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SupplierCreditsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).supplierCreditApplicationsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'credit_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$SupplierCreditsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SupplierCreditsTable,
+      SupplierCredit,
+      $$SupplierCreditsTableFilterComposer,
+      $$SupplierCreditsTableOrderingComposer,
+      $$SupplierCreditsTableAnnotationComposer,
+      $$SupplierCreditsTableCreateCompanionBuilder,
+      $$SupplierCreditsTableUpdateCompanionBuilder,
+      (SupplierCredit, $$SupplierCreditsTableReferences),
+      SupplierCredit,
+      PrefetchHooks Function({
+        bool supplierId,
+        bool purchaseId,
+        bool supplierCreditApplicationsRefs,
+      })
+    >;
+typedef $$SupplierCreditApplicationsTableCreateCompanionBuilder =
+    SupplierCreditApplicationsCompanion Function({
+      Value<int> id,
+      required int creditId,
+      required int purchaseId,
+      required int amount,
+      Value<DateTime> createdAt,
+    });
+typedef $$SupplierCreditApplicationsTableUpdateCompanionBuilder =
+    SupplierCreditApplicationsCompanion Function({
+      Value<int> id,
+      Value<int> creditId,
+      Value<int> purchaseId,
+      Value<int> amount,
+      Value<DateTime> createdAt,
+    });
+
+final class $$SupplierCreditApplicationsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SupplierCreditApplicationsTable,
+          SupplierCreditApplication
+        > {
+  $$SupplierCreditApplicationsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SupplierCreditsTable _creditIdTable(_$AppDatabase db) =>
+      db.supplierCredits.createAlias(
+        'supplier_credit_applications__credit_id__supplier_credits__id',
+      );
+
+  $$SupplierCreditsTableProcessedTableManager get creditId {
+    final $_column = $_itemColumn<int>('credit_id')!;
+
+    final manager = $$SupplierCreditsTableTableManager(
+      $_db,
+      $_db.supplierCredits,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_creditIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $PurchasesTable _purchaseIdTable(_$AppDatabase db) => db.purchases
+      .createAlias('supplier_credit_applications__purchase_id__purchases__id');
+
+  $$PurchasesTableProcessedTableManager get purchaseId {
+    final $_column = $_itemColumn<int>('purchase_id')!;
+
+    final manager = $$PurchasesTableTableManager(
+      $_db,
+      $_db.purchases,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_purchaseIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SupplierCreditApplicationsTableFilterComposer
+    extends Composer<_$AppDatabase, $SupplierCreditApplicationsTable> {
+  $$SupplierCreditApplicationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SupplierCreditsTableFilterComposer get creditId {
+    final $$SupplierCreditsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.creditId,
+      referencedTable: $db.supplierCredits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SupplierCreditsTableFilterComposer(
+            $db: $db,
+            $table: $db.supplierCredits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PurchasesTableFilterComposer get purchaseId {
+    final $$PurchasesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.purchaseId,
+      referencedTable: $db.purchases,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PurchasesTableFilterComposer(
+            $db: $db,
+            $table: $db.purchases,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SupplierCreditApplicationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SupplierCreditApplicationsTable> {
+  $$SupplierCreditApplicationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SupplierCreditsTableOrderingComposer get creditId {
+    final $$SupplierCreditsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.creditId,
+      referencedTable: $db.supplierCredits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SupplierCreditsTableOrderingComposer(
+            $db: $db,
+            $table: $db.supplierCredits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PurchasesTableOrderingComposer get purchaseId {
+    final $$PurchasesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.purchaseId,
+      referencedTable: $db.purchases,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PurchasesTableOrderingComposer(
+            $db: $db,
+            $table: $db.purchases,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SupplierCreditApplicationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SupplierCreditApplicationsTable> {
+  $$SupplierCreditApplicationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SupplierCreditsTableAnnotationComposer get creditId {
+    final $$SupplierCreditsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.creditId,
+      referencedTable: $db.supplierCredits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SupplierCreditsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.supplierCredits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PurchasesTableAnnotationComposer get purchaseId {
+    final $$PurchasesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.purchaseId,
+      referencedTable: $db.purchases,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PurchasesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.purchases,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SupplierCreditApplicationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SupplierCreditApplicationsTable,
+          SupplierCreditApplication,
+          $$SupplierCreditApplicationsTableFilterComposer,
+          $$SupplierCreditApplicationsTableOrderingComposer,
+          $$SupplierCreditApplicationsTableAnnotationComposer,
+          $$SupplierCreditApplicationsTableCreateCompanionBuilder,
+          $$SupplierCreditApplicationsTableUpdateCompanionBuilder,
+          (
+            SupplierCreditApplication,
+            $$SupplierCreditApplicationsTableReferences,
+          ),
+          SupplierCreditApplication,
+          PrefetchHooks Function({bool creditId, bool purchaseId})
+        > {
+  $$SupplierCreditApplicationsTableTableManager(
+    _$AppDatabase db,
+    $SupplierCreditApplicationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SupplierCreditApplicationsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SupplierCreditApplicationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SupplierCreditApplicationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> creditId = const Value.absent(),
+                Value<int> purchaseId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => SupplierCreditApplicationsCompanion(
+                id: id,
+                creditId: creditId,
+                purchaseId: purchaseId,
+                amount: amount,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int creditId,
+                required int purchaseId,
+                required int amount,
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => SupplierCreditApplicationsCompanion.insert(
+                id: id,
+                creditId: creditId,
+                purchaseId: purchaseId,
+                amount: amount,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $SupplierCreditApplicationsTable,
+                    SupplierCreditApplication
+                  >(table),
+                  $$SupplierCreditApplicationsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({creditId = false, purchaseId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (creditId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.creditId,
+                                referencedTable:
+                                    $$SupplierCreditApplicationsTableReferences
+                                        ._creditIdTable(db),
+                                referencedColumn:
+                                    $$SupplierCreditApplicationsTableReferences
+                                        ._creditIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (purchaseId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.purchaseId,
+                                referencedTable:
+                                    $$SupplierCreditApplicationsTableReferences
+                                        ._purchaseIdTable(db),
+                                referencedColumn:
+                                    $$SupplierCreditApplicationsTableReferences
+                                        ._purchaseIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SupplierCreditApplicationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SupplierCreditApplicationsTable,
+      SupplierCreditApplication,
+      $$SupplierCreditApplicationsTableFilterComposer,
+      $$SupplierCreditApplicationsTableOrderingComposer,
+      $$SupplierCreditApplicationsTableAnnotationComposer,
+      $$SupplierCreditApplicationsTableCreateCompanionBuilder,
+      $$SupplierCreditApplicationsTableUpdateCompanionBuilder,
+      (SupplierCreditApplication, $$SupplierCreditApplicationsTableReferences),
+      SupplierCreditApplication,
+      PrefetchHooks Function({bool creditId, bool purchaseId})
+    >;
 typedef $$ExpensesTableCreateCompanionBuilder =
     ExpensesCompanion Function({
       Value<int> id,
@@ -11325,6 +13537,14 @@ class $AppDatabaseManager {
       $$PurchaseItemsTableTableManager(_db, _db.purchaseItems);
   $$SupplierPaymentsTableTableManager get supplierPayments =>
       $$SupplierPaymentsTableTableManager(_db, _db.supplierPayments);
+  $$SupplierCreditsTableTableManager get supplierCredits =>
+      $$SupplierCreditsTableTableManager(_db, _db.supplierCredits);
+  $$SupplierCreditApplicationsTableTableManager
+  get supplierCreditApplications =>
+      $$SupplierCreditApplicationsTableTableManager(
+        _db,
+        _db.supplierCreditApplications,
+      );
   $$ExpensesTableTableManager get expenses =>
       $$ExpensesTableTableManager(_db, _db.expenses);
 }

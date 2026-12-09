@@ -332,10 +332,46 @@ void main() {
       expect(afterReturn.stock, product.stock + 3);
       expect(updatedPurchase.total, 40000);
       expect(updatedPurchase.paidAmount, 50000);
+      expect(supplierPurchaseDue(updatedPurchase), 0);
+      final credit = await database
+          .select(database.supplierCredits)
+          .getSingle();
+      expect(credit.supplierId, supplierId);
+      expect(credit.purchaseId, purchase.id);
+      expect(credit.amount, 10000);
+      expect(credit.remainingAmount, 10000);
+
+      await database.recordPurchaseBatch(
+        purchaseNumber: 'PO-TEST-002',
+        supplierId: supplierId,
+        items: [(productId: secondProduct.id, quantity: 1, unitCost: 25000)],
+        paidAmount: 5000,
+      );
+      final nextPurchase = await (database.select(
+        database.purchases,
+      )..where((row) => row.purchaseNumber.equals('PO-TEST-002'))).getSingle();
+      expect(nextPurchase.creditApplied, 10000);
+      expect(
+        nextPurchase.total -
+            nextPurchase.paidAmount -
+            nextPurchase.creditApplied,
+        10000,
+      );
+      expect(supplierPurchaseDue(nextPurchase), 10000);
+      expect(
+        (await database.select(database.supplierCredits).getSingle())
+            .remainingAmount,
+        0,
+      );
+      final creditApplication = await database
+          .select(database.supplierCreditApplications)
+          .getSingle();
+      expect(creditApplication.purchaseId, nextPurchase.id);
+      expect(creditApplication.amount, 10000);
       final secondStock = await (database.select(
         database.products,
       )..where((tbl) => tbl.id.equals(secondProduct.id))).getSingle();
-      expect(secondStock.stock, secondProduct.stock + 2);
+      expect(secondStock.stock, secondProduct.stock + 3);
     },
   );
 

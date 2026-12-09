@@ -2234,9 +2234,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
                         .where((row) => row.status == 'DITERIMA')
                         .fold<int>(
                           0,
-                          (sum, row) =>
-                              sum +
-                              (row.total - row.paidAmount).clamp(0, row.total),
+                          (sum, row) => sum + supplierPurchaseDue(row),
                         );
                     return Card(
                       child: ExpansionTile(
@@ -2404,20 +2402,16 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
       ),
       '',
       'PEMBELIAN',
-      'Nomor,Tanggal,Total,Dibayar,Utang,Status',
+      'Nomor,Tanggal,Total,Dibayar,Kredit supplier,Utang,Status',
       ...purchases.map(
         (purchase) => [
           csvValue(purchase.purchaseNumber),
           csvValue(purchase.createdAt.toIso8601String()),
           csvValue(purchase.total),
           csvValue(purchase.paidAmount),
+          csvValue(purchase.creditApplied),
           csvValue(
-            purchase.status == 'DITERIMA'
-                ? (purchase.total - purchase.paidAmount).clamp(
-                    0,
-                    purchase.total,
-                  )
-                : 0,
+            purchase.status == 'DITERIMA' ? supplierPurchaseDue(purchase) : 0,
           ),
           csvValue(purchase.status),
         ].join(','),
@@ -2515,6 +2509,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
       xlsx.TextCellValue('Tanggal'),
       xlsx.TextCellValue('Total'),
       xlsx.TextCellValue('Dibayar'),
+      xlsx.TextCellValue('Kredit supplier'),
       xlsx.TextCellValue('Utang'),
       xlsx.TextCellValue('Status'),
     ]);
@@ -2526,10 +2521,9 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
         ),
         xlsx.IntCellValue(row.total),
         xlsx.IntCellValue(row.paidAmount),
+        xlsx.IntCellValue(row.creditApplied),
         xlsx.IntCellValue(
-          row.status == 'DITERIMA'
-              ? (row.total - row.paidAmount).clamp(0, row.total)
-              : 0,
+          row.status == 'DITERIMA' ? supplierPurchaseDue(row) : 0,
         ),
         xlsx.TextCellValue(row.status),
       ]);
@@ -2703,6 +2697,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
               'Tanggal',
               'Total',
               'Dibayar',
+              'Kredit supplier',
               'Utang',
               'Status',
             ],
@@ -2713,10 +2708,9 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
                     DateFormat('yyyy-MM-dd HH:mm').format(row.createdAt),
                     money.format(row.total),
                     money.format(row.paidAmount),
+                    money.format(row.creditApplied),
                     money.format(
-                      row.status == 'DITERIMA'
-                          ? (row.total - row.paidAmount).clamp(0, row.total)
-                          : 0,
+                      row.status == 'DITERIMA' ? supplierPurchaseDue(row) : 0,
                     ),
                     row.status,
                   ],
@@ -2875,6 +2869,56 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  StreamBuilder<List<SupplierCredit>>(
+                    stream:
+                        (db.select(db.supplierCredits)..where(
+                              (row) => row.remainingAmount.isBiggerThanValue(0),
+                            ))
+                            .watch(),
+                    builder: (context, creditSnapshot) {
+                      final balances = <int, int>{};
+                      for (final credit
+                          in creditSnapshot.data ?? const <SupplierCredit>[]) {
+                        balances.update(
+                          credit.supplierId,
+                          (amount) => amount + credit.remainingAmount,
+                          ifAbsent: () => credit.remainingAmount,
+                        );
+                      }
+                      final availableCredits = suppliers
+                          .where(
+                            (supplier) => balances.containsKey(supplier.id),
+                          )
+                          .toList();
+                      if (availableCredits.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Kredit supplier tersedia',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              ...availableCredits.map(
+                                (supplier) => ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(supplier.name),
+                                  trailing: Text(
+                                    money.format(balances[supplier.id]),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                   const SizedBox(height: 20),
                   Text(
                     'Riwayat pembelian & utang',
@@ -2890,7 +2934,7 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                         .where((item) => item.id == purchase.supplierId)
                         .firstOrNull;
                     final due = purchase.status == 'DITERIMA'
-                        ? purchase.total - purchase.paidAmount
+                        ? supplierPurchaseDue(purchase)
                         : 0;
                     return FutureBuilder<List<PurchaseItem>>(
                       future:
@@ -2915,8 +2959,8 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                             subtitle: Text(
                               '${supplier?.name ?? 'Supplier'} · ${DateFormat('d MMM yyyy', 'id_ID').format(purchase.createdAt)} · ${purchase.status} · ${due > 0
                                   ? 'Utang ${money.format(due)}'
-                                  : due < 0
-                                  ? 'Kredit ${money.format(-due)}'
+                                  : purchase.creditApplied > 0
+                                  ? 'Kredit dipakai ${money.format(purchase.creditApplied)}'
                                   : 'Lunas'}',
                             ),
                             trailing: Text(
@@ -3023,6 +3067,15 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                                     label: const Text('Bayar'),
                                   ),
                                 ),
+                              if (purchase.creditApplied > 0)
+                                ListTile(
+                                  title: const Text(
+                                    'Kredit supplier digunakan',
+                                  ),
+                                  subtitle: Text(
+                                    money.format(purchase.creditApplied),
+                                  ),
+                                ),
                               ...items.map(
                                 (item) => ListTile(
                                   title: Text(item.productName),
@@ -3117,7 +3170,10 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                 pw.Text('Total: ${money.format(purchase.total)}'),
                 pw.Text('Dibayar: ${money.format(purchase.paidAmount)}'),
                 pw.Text(
-                  'Sisa: ${money.format(purchase.total - purchase.paidAmount)}',
+                  'Kredit supplier: ${money.format(purchase.creditApplied)}',
+                ),
+                pw.Text(
+                  'Sisa: ${money.format(supplierPurchaseDue(purchase))}',
                   style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                 ),
               ],
@@ -3528,7 +3584,7 @@ class SupplierPurchaseScreen extends ConsumerWidget {
     Purchase purchase,
   ) async {
     final amount = TextEditingController(
-      text: '${purchase.total - purchase.paidAmount}',
+      text: '${supplierPurchaseDue(purchase)}',
     );
     final note = TextEditingController();
     final save = await showDialog<bool>(
