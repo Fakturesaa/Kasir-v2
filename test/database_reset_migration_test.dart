@@ -15,7 +15,7 @@ class _Version11Database extends AppDatabase {
 
 void main() {
   test(
-    'version 12 upgrade replaces existing local data with JTE defaults',
+    'version 12 upgrade preserves existing store and transaction data',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'kasir-db-reset-',
@@ -43,6 +43,16 @@ void main() {
               passwordSalt: 'salt',
             ),
           );
+      final product = await (oldDatabase.select(
+        oldDatabase.products,
+      )..where((row) => row.sku.equals('DEMO-SEM-001'))).getSingle();
+      await oldDatabase.createSale(
+        transactionNumber: 'POS-OLD-001',
+        quantities: {product.id: 1},
+        discount: 0,
+        paidAmount: product.salePrice,
+        paymentMethod: 'Tunai',
+      );
 
       await oldDatabase.close();
       oldDatabaseClosed = true;
@@ -55,13 +65,17 @@ void main() {
       final store = await upgradedDatabase
           .select(upgradedDatabase.storeSettings)
           .getSingle();
+      final admin = await upgradedDatabase
+          .select(upgradedDatabase.adminAccounts)
+          .getSingle();
+      final transaction = await upgradedDatabase
+          .select(upgradedDatabase.transactions)
+          .getSingle();
 
       expect(products, hasLength(15));
-      expect(store.storeName, 'JTE Mart');
-      expect(
-        await upgradedDatabase.select(upgradedDatabase.adminAccounts).get(),
-        isEmpty,
-      );
+      expect(store.storeName, 'Nama Sebelumnya');
+      expect(admin.username, 'admin-lama');
+      expect(transaction.transactionNumber, 'POS-OLD-001');
     },
   );
 }

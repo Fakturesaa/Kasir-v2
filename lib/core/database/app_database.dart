@@ -862,11 +862,6 @@ class AppDatabase extends _$AppDatabase {
             WHERE category_name = ''
           ''');
         }
-        if (from < 12) {
-          // This one-time reset is intentional: the requested new baseline replaces all local data.
-          await _clearAllData();
-          await _seedInitialData();
-        }
       },
     );
   }
