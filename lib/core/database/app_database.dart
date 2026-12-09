@@ -1541,7 +1541,42 @@ class AppDatabase extends _$AppDatabase {
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final directory = await getApplicationSupportDirectory();
+    await migrateLegacyDatabase(targetDirectory: directory);
     final file = File(p.join(directory.path, 'kasir_local.sqlite'));
     return NativeDatabase.createInBackground(file);
   });
+}
+
+/// Copies the database created by the template identity
+/// (`%APPDATA%\com.example\flutter_pos`) into the current application support
+/// directory when the new location does not have a database yet.
+///
+/// The copy keeps the legacy folder untouched so it can still be used as a
+/// fallback, and the SQLite write-ahead log files are copied together with the
+/// main database file.
+Future<void> migrateLegacyDatabase({
+  required Directory targetDirectory,
+  Directory? legacyDirectory,
+}) async {
+  final target = File(p.join(targetDirectory.path, 'kasir_local.sqlite'));
+  if (await target.exists()) return;
+
+  final legacy = legacyDirectory ?? _legacyDatabaseDirectory();
+  if (legacy == null || p.equals(legacy.path, targetDirectory.path)) return;
+  final legacyFile = File(p.join(legacy.path, 'kasir_local.sqlite'));
+  if (!await legacyFile.exists()) return;
+
+  await targetDirectory.create(recursive: true);
+  for (final suffix in const ['', '-wal', '-shm']) {
+    final source = File('${legacyFile.path}$suffix');
+    if (await source.exists()) {
+      await source.copy('${target.path}$suffix');
+    }
+  }
+}
+
+Directory? _legacyDatabaseDirectory() {
+  final appData = Platform.environment['APPDATA'];
+  if (appData == null || appData.isEmpty) return null;
+  return Directory(p.join(appData, 'com.example', 'flutter_pos'));
 }

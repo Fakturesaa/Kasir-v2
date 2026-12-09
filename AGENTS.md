@@ -39,3 +39,44 @@ Artefak build dibuat di `build\windows\x64\runner\Release\flutter_pos.exe`. Buil
 5. Catat dan selesaikan persyaratan distribusi eksternal: identitas penerbit, sertifikat code-signing, installer dan mekanisme update, kebijakan privasi/ketentuan jual, dukungan, serta backup di luar perangkat.
 
 Jangan mengklaim aplikasi siap rilis sebelum verifikasi dan blocker tersebut ditangani. Jangan melakukan upgrade massal dependensi tanpa review; `flutter pub get` sebelumnya melaporkan 35 paket memiliki versi lebih baru yang tidak sesuai constraint saat ini.
+
+## Update progres (lanjutan sesi) — 9 Desember 2026
+
+Status: item #1 (pagination/filter SQL) dan item #2 (CI, README, metadata Windows) **selesai dan terverifikasi** di working tree, **belum di-commit**. Jangan commit/push ke `main`.
+
+### Verifikasi terakhir (setelah item #1 + #2)
+
+- `dart format --output=none --set-exit-if-changed lib test` → bersih
+- `flutter analyze` → No issues found
+- `flutter test` → 39 test lulus (11 test pagination/filter + 4 test migrasi database + test lama)
+- `flutter build windows --release` → sukses (135 detik)
+
+### Item #1 — pagination/filter SQL
+
+- `lib/core/database/app_database.dart`
+  - Helper rentang tanggal `_startOfDay` + `_dateRangeExpr`.
+  - Query paged/filtered (SQL-level `where/orderBy/limit/offset`): `listTransactionsPage`/`countTransactions`, `listExpensesPage`/`countExpenses`, `listPurchasesPage`/`countPurchases`.
+  - Query laporan berbasis periode: `listTransactionsForReport`, `listExpensesForReport`, `listPurchasesForReport`.
+  - Query pendukung: `listTransactionItemsByTransactionIds`, `listPurchaseItemsByPurchaseIds`, `sumExpenses` (SUM per periode, dipakai header "Hari ini"), `listExpenseCategories` (kategori distinct untuk filter).
+- `lib/features/admin/presentation/management_screens.dart`
+  - `_PagedResult<T>`, `_ReportData`, `_SupplierPurchaseData` sebagai penampung hasil query.
+  - `TransactionManagementScreen`: stateful + filter (cari nomor/catatan, status, rentang tanggal) + paging 50 + total; refund memicu refresh.
+  - `ExpenseManagementScreen`: stateful + filter (cari keterangan/catatan, kategori, rentang tanggal) + paging 50 + total; total hari ini via `sumExpenses`; simpan/hapus memicu refresh.
+  - `SupplierPurchaseScreen`: stateful + filter (status, supplier, rentang tanggal) + paging 50 + total; item pembelian diambil sekaligus per halaman via `listPurchaseItemsByPurchaseIds` (bukan `FutureBuilder` per baris); kredit supplier dari query `remainingAmount > 0`; semua aksi (PO/pembayaran/retur/supplier) memicu refresh.
+  - `SalesReportScreen`: data periode diambil via `list*ForReport` + item hanya untuk transaksi selesai di periode itu; CSV/Excel/PDF memakai sumber data yang sama. **Makna total tidak berubah** (transaksi selesai, refund, penjualan bersih, laba kotor, pajak, kategori, pengeluaran, pembelian, utang).
+- `test/paged_queries_test.dart` (baru): 11 test untuk filter/paging/sum/kategori/query laporan.
+
+### Item #2 — CI, README, metadata Windows
+
+- `.github/workflows/windows-ci.yml` (baru): Windows runner, Flutter 3.44.8, `pub get`, cek `dart format`, `flutter analyze`, `flutter test`, `flutter build windows --release`, lalu ZIP `build/dist/flutter_pos-win64.zip` diunggah sebagai artefak 14 hari.
+- `README.md`: ditulis ulang (fitur, kebutuhan, cara run/test/build, pembuatan paket portabel, lokasi database, backup/restore, struktur proyek, status audit).
+- Metadata produk: `windows/runner/Runner.rc` → CompanyName `Kasir V2`, ProductName/FileDescription `Kasir POS`, LegalCopyright `Kasir V2`; judul jendela di `windows/runner/main.cpp` → `Kasir POS`; `pubspec.yaml` deskripsi diperbarui. Nama binary tetap `flutter_pos.exe`.
+- Migrasi data otomatis: `migrateLegacyDatabase` di `lib/core/database/app_database.dart` menyalin `%APPDATA%\com.example\flutter_pos\kasir_local.sqlite` (+ `-wal`/`-shm`) ke `%APPDATA%\Kasir V2\Kasir POS\` bila database baru belum ada; folder lama dibiarkan. Test: `test/database_migration_test.dart` (4 test).
+
+### Langkah berikutnya
+
+1. Commit perubahan item #1 dan #2 di branch `fix/release-audit` (user minta commit per perubahan; tunggu instruksi/konfirmasi). Jangan commit `main`.
+2. Workflow CI baru aktif di GitHub setelah `.github/workflows/windows-ci.yml` dipush.
+3. Lanjut item #3–#5 pada daftar "Pekerjaan yang masih terbuka".
+4. Jangan sentuh/commit `skills/`, `_demo_build/`, `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`, `_dist/` (berisi ZIP build portabel untuk review).
+

@@ -1,18 +1,115 @@
-# flutter_pos
+# Kasir POS (Windows)
 
-A new Flutter project.
+![Windows CI](https://github.com/Fakturesaa/Kasir-v2/actions/workflows/windows-ci.yml/badge.svg?branch=main)
 
-## Getting Started
+Aplikasi kasir (point of sale) desktop untuk toko kecil–menengah, dibangun dengan Flutter dan
+SQLite lokal. Semua data disimpan di perangkat, tidak memerlukan server atau koneksi internet.
 
-This project is a starting point for a Flutter application.
+## Fitur utama
 
-A few resources to get you started if this is your first Flutter project:
+- **Transaksi penjualan**: keranjang, diskon, pajak, pembayaran tunai/QRIS, kembalian, tahan
+  (hold) transaksi, refund dengan pengembalian stok, cetak struk 80 mm atau simpan PDF.
+- **Produk & kategori**: CRUD produk, harga jual/grosir, stok minimum, gambar produk, impor/ekspor
+  CSV dan Excel (dibatasi 10 MiB / 5.000 baris per impor).
+- **Stok**: penyesuaian stok dan riwayat pergerakan barang.
+- **Supplier & pembelian**: supplier, pembelian langsung, purchase order (draft → menunggu →
+  disetujui → diterima), pembayaran utang, retur barang, dan kredit retur yang otomatis dipakai
+  pada pembelian berikutnya.
+- **Pengeluaran**: pencatatan biaya operasional per kategori.
+- **Laporan**: ringkasan periode, penjualan per kategori, laba kotor, produk terlaris, ekspor
+  CSV/Excel dan cetak PDF.
+- **Keamanan dasar**: akun admin dengan password, lockout setelah percobaan login gagal.
+- **Backup & restore**: backup memakai snapshot SQLite konsisten (`VACUUM INTO`), file backup
+  divalidasi sebelum dipulihkan.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Kebutuhan
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
-# Kasir-v2
+- Windows 10/11 64-bit.
+- [Flutter](https://docs.flutter.dev/get-started/install/windows) **3.44.8** (channel stable).
+- Visual Studio 2022 dengan workload **Desktop development with C++** (termasuk Windows 10/11 SDK).
+
+## Menjalankan dari source
+
+```powershell
+flutter pub get
+flutter run -d windows
+```
+
+## Pemeriksaan sebelum commit
+
+```powershell
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+```
+
+Semua perintah di atas juga dijalankan otomatis oleh CI (`.github/workflows/windows-ci.yml`) pada
+setiap push ke `main`/`fix/release-audit` dan pada pull request.
+
+## Build release dan paket portabel
+
+```powershell
+flutter build windows --release
+```
+
+Hasil build ada di `build\windows\x64\runner\Release\`. Untuk membuat paket portabel, **salin
+seluruh isi folder tersebut** (bukan hanya `flutter_pos.exe`), lalu kompres:
+
+```powershell
+$target = "dist\flutter_pos-win64"
+New-Item -ItemType Directory -Force -Path $target | Out-Null
+Copy-Item -Path "build\windows\x64\runner\Release\*" -Destination $target -Recurse -Force
+Compress-Archive -Path $target -DestinationPath "dist\flutter_pos-win64.zip" -CompressionLevel Optimal
+```
+
+Catatan untuk pengguna paket portabel:
+
+- Ekstrak ke satu folder (misalnya `D:\KasirPos`) lalu jalankan `flutter_pos.exe`. DLL dan folder
+  `data\` harus tetap satu folder dengan file `.exe`.
+- Build belum ditandatangani (unsigned), jadi Windows SmartScreen bisa menampilkan
+  "Windows protected your PC" → **More info → Run anyway**.
+- Bila muncul error `VCRUNTIME140.dll` tidak ditemukan, instal **Microsoft Visual C++ 2015–2022
+  Redistributable (x64)**.
+
+## Lokasi data dan backup
+
+Database disimpan di folder aplikasi pengguna (bukan di folder hasil build):
+
+```
+%APPDATA%\Kasir V2\Kasir POS\kasir_local.sqlite
+```
+
+Build lama (sebelum metadata produk diperbarui) memakai folder `%APPDATA%\com.example\flutter_pos`.
+Saat aplikasi versi baru pertama kali dijalankan, database lama di folder tersebut **disalin
+otomatis** ke lokasi baru bila database baru belum ada.
+
+Gunakan menu **Pengaturan → Backup/Restore** untuk memindahkan data antarkomputer. Jangan menyalin
+folder build untuk memindahkan data toko.
+
+## Struktur proyek
+
+```
+lib/
+  app/            tema dan shell aplikasi
+  core/           database (drift/SQLite), util, konstanta
+  features/       fitur per domain (kasir, admin, produk, laporan, ...)
+  shared/         provider Riverpod dan widget bersama
+test/             unit dan widget test
+windows/          runner Windows (metadata produk ada di runner/Runner.rc)
+```
+
+## Status rilis
+
+Aplikasi **belum siap untuk distribusi publik**. Yang masih terbuka:
+
+1. Pagination/filter SQL untuk riwayat penjualan, pengeluaran, pembelian, dan laporan: sudah
+   dikerjakan di branch `fix/release-audit` (menunggu commit/merge).
+2. CI Windows, README, dan metadata produk Windows: sudah tersedia (CI aktif setelah workflow
+   dipush; metadata produk memakai `Kasir V2` / `Kasir POS` dengan migrasi database lama otomatis).
+3. Tinjauan lockout admin.
+4. Audit advisori dependensi, keamanan, dan aksesibilitas (keyboard, screen reader, kontras).
+5. Persyaratan distribusi: identitas penerbit final, sertifikat code-signing, installer dan
+   mekanisme update, kebijakan privasi/ketentuan jual, dukungan pengguna, serta backup di luar
+   perangkat.
+
+Jangan mengklaim aplikasi siap jual atau dipublikasikan sebelum semua hal di atas selesai.
