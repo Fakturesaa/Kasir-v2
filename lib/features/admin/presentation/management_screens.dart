@@ -16,6 +16,7 @@ import 'package:printing/printing.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/product_import_limits.dart';
 import '../../../core/utils/sales_analytics.dart';
 import '../../../shared/providers.dart';
 
@@ -529,13 +530,19 @@ class ProductManagementScreen extends ConsumerWidget {
         ],
       );
       if (file == null) return;
+      final fileSizeBytes = await file.length();
+      validateProductImportLimits(fileSizeBytes: fileSizeBytes, dataRows: 0);
       final bytes = await file.readAsBytes();
       if (!context.mounted) return;
       final rows = file.name.toLowerCase().endsWith('.csv')
-          ? _parseCsv(utf8.decode(bytes, allowMalformed: true))
+          ? _parseCsv(utf8.decode(bytes))
           : xlsx.Excel.decodeBytes(bytes).tables.values.first.rows
                 .map((row) => row.map(_excelCellText).toList())
                 .toList();
+      validateProductImportLimits(
+        fileSizeBytes: fileSizeBytes,
+        dataRows: rows.length - 1,
+      );
       if (rows.length < 2) {
         throw const FormatException(
           'File harus memiliki header dan sedikitnya satu baris produk.',
@@ -572,7 +579,41 @@ class ProductManagementScreen extends ConsumerWidget {
       var imported = 0;
       var skipped = 0;
       var invalid = 0;
+      final skuValues = rows
+          .skip(1)
+          .map((row) => value(row, 'sku'))
+          .where((sku) => sku.isNotEmpty)
+          .toSet()
+          .toList();
+      final barcodeValues = rows
+          .skip(1)
+          .map((row) => value(row, 'barcode'))
+          .where((barcode) => barcode.isNotEmpty)
+          .toSet()
+          .toList();
       await db.transaction(() async {
+        final knownSkus = <String>{};
+        for (var start = 0; start < skuValues.length; start += 500) {
+          final chunk = skuValues.skip(start).take(500).toList();
+          final existing = await (db.select(
+            db.products,
+          )..where((item) => item.sku.isIn(chunk))).get();
+          knownSkus.addAll(existing.map((product) => product.sku));
+        }
+        final knownBarcodes = <String>{};
+        for (var start = 0; start < barcodeValues.length; start += 500) {
+          final chunk = barcodeValues.skip(start).take(500).toList();
+          final existing = await (db.select(
+            db.products,
+          )..where((item) => item.barcode.isIn(chunk))).get();
+          knownBarcodes.addAll(
+            existing.map((product) => product.barcode).whereType<String>(),
+          );
+        }
+        final categoryIds = {
+          for (final category in await db.select(db.categories).get())
+            category.name: category.id,
+        };
         for (final row in rows.skip(1)) {
           if (row.every((cell) => cell.trim().isEmpty)) continue;
           final sku = value(row, 'sku');
@@ -607,26 +648,17 @@ class ProductManagementScreen extends ConsumerWidget {
             invalid++;
             continue;
           }
-          final duplicateSku = await (db.select(
-            db.products,
-          )..where((item) => item.sku.equals(sku))).getSingleOrNull();
-          final duplicateBarcode = barcode.isEmpty
-              ? null
-              : await (db.select(db.products)
-                      ..where((item) => item.barcode.equals(barcode)))
-                    .getSingleOrNull();
-          if (duplicateSku != null || duplicateBarcode != null) {
+          if (knownSkus.contains(sku) ||
+              (barcode.isNotEmpty && knownBarcodes.contains(barcode))) {
             skipped++;
             continue;
           }
-          var category = await (db.select(
-            db.categories,
-          )..where((item) => item.name.equals(categoryName))).getSingleOrNull();
           final categoryId =
-              category?.id ??
+              categoryIds[categoryName] ??
               await db
                   .into(db.categories)
                   .insert(CategoriesCompanion.insert(name: categoryName));
+          categoryIds[categoryName] = categoryId;
           final active = ![
             'NONAKTIF',
             'INACTIVE',
@@ -673,6 +705,8 @@ class ProductManagementScreen extends ConsumerWidget {
                   ),
                 );
           }
+          knownSkus.add(sku);
+          if (barcode.isNotEmpty) knownBarcodes.add(barcode);
           imported++;
         }
       });
@@ -2234,9 +2268,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
                         .where((row) => row.status == 'DITERIMA')
                         .fold<int>(
                           0,
-                          (sum, row) =>
-                              sum +
-                              (row.total - row.paidAmount).clamp(0, row.total),
+                          (sum, row) => sum + supplierPurchaseDue(row),
                         );
                     return Card(
                       child: ExpansionTile(
@@ -2404,20 +2436,16 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
       ),
       '',
       'PEMBELIAN',
-      'Nomor,Tanggal,Total,Dibayar,Utang,Status',
+      'Nomor,Tanggal,Total,Dibayar,Kredit supplier,Utang,Status',
       ...purchases.map(
         (purchase) => [
           csvValue(purchase.purchaseNumber),
           csvValue(purchase.createdAt.toIso8601String()),
           csvValue(purchase.total),
           csvValue(purchase.paidAmount),
+          csvValue(purchase.creditApplied),
           csvValue(
-            purchase.status == 'DITERIMA'
-                ? (purchase.total - purchase.paidAmount).clamp(
-                    0,
-                    purchase.total,
-                  )
-                : 0,
+            purchase.status == 'DITERIMA' ? supplierPurchaseDue(purchase) : 0,
           ),
           csvValue(purchase.status),
         ].join(','),
@@ -2515,6 +2543,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
       xlsx.TextCellValue('Tanggal'),
       xlsx.TextCellValue('Total'),
       xlsx.TextCellValue('Dibayar'),
+      xlsx.TextCellValue('Kredit supplier'),
       xlsx.TextCellValue('Utang'),
       xlsx.TextCellValue('Status'),
     ]);
@@ -2526,10 +2555,9 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
         ),
         xlsx.IntCellValue(row.total),
         xlsx.IntCellValue(row.paidAmount),
+        xlsx.IntCellValue(row.creditApplied),
         xlsx.IntCellValue(
-          row.status == 'DITERIMA'
-              ? (row.total - row.paidAmount).clamp(0, row.total)
-              : 0,
+          row.status == 'DITERIMA' ? supplierPurchaseDue(row) : 0,
         ),
         xlsx.TextCellValue(row.status),
       ]);
@@ -2703,6 +2731,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
               'Tanggal',
               'Total',
               'Dibayar',
+              'Kredit supplier',
               'Utang',
               'Status',
             ],
@@ -2713,10 +2742,9 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
                     DateFormat('yyyy-MM-dd HH:mm').format(row.createdAt),
                     money.format(row.total),
                     money.format(row.paidAmount),
+                    money.format(row.creditApplied),
                     money.format(
-                      row.status == 'DITERIMA'
-                          ? (row.total - row.paidAmount).clamp(0, row.total)
-                          : 0,
+                      row.status == 'DITERIMA' ? supplierPurchaseDue(row) : 0,
                     ),
                     row.status,
                   ],
@@ -2875,6 +2903,56 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  StreamBuilder<List<SupplierCredit>>(
+                    stream:
+                        (db.select(db.supplierCredits)..where(
+                              (row) => row.remainingAmount.isBiggerThanValue(0),
+                            ))
+                            .watch(),
+                    builder: (context, creditSnapshot) {
+                      final balances = <int, int>{};
+                      for (final credit
+                          in creditSnapshot.data ?? const <SupplierCredit>[]) {
+                        balances.update(
+                          credit.supplierId,
+                          (amount) => amount + credit.remainingAmount,
+                          ifAbsent: () => credit.remainingAmount,
+                        );
+                      }
+                      final availableCredits = suppliers
+                          .where(
+                            (supplier) => balances.containsKey(supplier.id),
+                          )
+                          .toList();
+                      if (availableCredits.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Kredit supplier tersedia',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              ...availableCredits.map(
+                                (supplier) => ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(supplier.name),
+                                  trailing: Text(
+                                    money.format(balances[supplier.id]),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                   const SizedBox(height: 20),
                   Text(
                     'Riwayat pembelian & utang',
@@ -2890,7 +2968,7 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                         .where((item) => item.id == purchase.supplierId)
                         .firstOrNull;
                     final due = purchase.status == 'DITERIMA'
-                        ? purchase.total - purchase.paidAmount
+                        ? supplierPurchaseDue(purchase)
                         : 0;
                     return FutureBuilder<List<PurchaseItem>>(
                       future:
@@ -2915,8 +2993,8 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                             subtitle: Text(
                               '${supplier?.name ?? 'Supplier'} · ${DateFormat('d MMM yyyy', 'id_ID').format(purchase.createdAt)} · ${purchase.status} · ${due > 0
                                   ? 'Utang ${money.format(due)}'
-                                  : due < 0
-                                  ? 'Kredit ${money.format(-due)}'
+                                  : purchase.creditApplied > 0
+                                  ? 'Kredit dipakai ${money.format(purchase.creditApplied)}'
                                   : 'Lunas'}',
                             ),
                             trailing: Text(
@@ -3023,6 +3101,15 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                                     label: const Text('Bayar'),
                                   ),
                                 ),
+                              if (purchase.creditApplied > 0)
+                                ListTile(
+                                  title: const Text(
+                                    'Kredit supplier digunakan',
+                                  ),
+                                  subtitle: Text(
+                                    money.format(purchase.creditApplied),
+                                  ),
+                                ),
                               ...items.map(
                                 (item) => ListTile(
                                   title: Text(item.productName),
@@ -3117,7 +3204,10 @@ class SupplierPurchaseScreen extends ConsumerWidget {
                 pw.Text('Total: ${money.format(purchase.total)}'),
                 pw.Text('Dibayar: ${money.format(purchase.paidAmount)}'),
                 pw.Text(
-                  'Sisa: ${money.format(purchase.total - purchase.paidAmount)}',
+                  'Kredit supplier: ${money.format(purchase.creditApplied)}',
+                ),
+                pw.Text(
+                  'Sisa: ${money.format(supplierPurchaseDue(purchase))}',
                   style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                 ),
               ],
@@ -3528,7 +3618,7 @@ class SupplierPurchaseScreen extends ConsumerWidget {
     Purchase purchase,
   ) async {
     final amount = TextEditingController(
-      text: '${purchase.total - purchase.paidAmount}',
+      text: '${supplierPurchaseDue(purchase)}',
     );
     final note = TextEditingController();
     final save = await showDialog<bool>(
@@ -3982,15 +4072,58 @@ class _SettingsFormState extends State<_SettingsForm> {
     return p.join(directory.path, 'kasir_backup.sqlite');
   }
 
-  Future<void> _backupDatabase() async {
-    try {
-      final support = await getApplicationSupportDirectory();
-      final source = File(p.join(support.path, 'kasir_local.sqlite'));
-      if (!await source.exists()) {
-        throw Exception('Database utama belum tersedia');
+  Future<File?> _findValidBackup() async {
+    final path = await _backupPath();
+    final primary = File(path);
+    final previous = File('$path.previous');
+    if (await primary.exists()) {
+      try {
+        await AppDatabase.validateBackup(primary);
+        return primary;
+      } catch (error) {
+        if (!await previous.exists()) rethrow;
+        await AppDatabase.validateBackup(previous);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Backup utama tidak valid; memakai cadangan sebelumnya: $error',
+              ),
+            ),
+          );
+        }
+        return previous;
       }
+    }
+    if (await previous.exists()) {
+      await AppDatabase.validateBackup(previous);
+      return previous;
+    }
+    return null;
+  }
+
+  Future<void> _backupDatabase() async {
+    File? temporary;
+    try {
       final destination = File(await _backupPath());
-      await source.copy(destination.path);
+      temporary = File(
+        '${destination.path}.tmp.${DateTime.now().microsecondsSinceEpoch}',
+      );
+      final previous = File('${destination.path}.previous');
+      await widget.db.createBackupSnapshot(temporary);
+      await AppDatabase.validateBackup(temporary);
+      if (await previous.exists()) await previous.delete();
+      if (await destination.exists()) {
+        await destination.rename(previous.path);
+      }
+      try {
+        await temporary.rename(destination.path);
+      } catch (_) {
+        if (!await destination.exists() && await previous.exists()) {
+          await previous.rename(destination.path);
+        }
+        rethrow;
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Backup disimpan ke ${destination.path}')),
@@ -4002,46 +4135,115 @@ class _SettingsFormState extends State<_SettingsForm> {
           context,
         ).showSnackBar(SnackBar(content: Text('Backup gagal: $error')));
       }
+    } finally {
+      if (temporary != null && await temporary.exists()) {
+        await temporary.delete();
+      }
     }
   }
 
   Future<void> _restoreDatabase() async {
-    final backup = File(await _backupPath());
-    if (!await backup.exists()) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('File backup belum tersedia')),
-        );
+    File? staging;
+    try {
+      final backup = await _findValidBackup();
+      if (backup == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('File backup belum tersedia')),
+          );
+        }
+        return;
       }
-      return;
-    }
-    if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Restore database?'),
-        content: const Text(
-          'Data saat ini akan diganti dengan backup terakhir. Aplikasi akan ditutup setelah restore.',
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Restore database?'),
+          content: Text(
+            'Data saat ini akan diganti dengan ${p.basename(backup.path)}. '
+            'Salinan database saat ini akan disimpan sebelum restore. '
+            'Aplikasi akan ditutup setelah restore.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Restore'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Restore'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await widget.db.close();
-    final support = await getApplicationSupportDirectory();
-    final target = File(p.join(support.path, 'kasir_local.sqlite'));
-    await target.parent.create(recursive: true);
-    await backup.copy(target.path);
-    await SystemNavigator.pop();
+      );
+      if (confirmed != true) return;
+
+      final support = await getApplicationSupportDirectory();
+      final documents = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now().microsecondsSinceEpoch;
+      final target = File(p.join(support.path, 'kasir_local.sqlite'));
+      staging = File(p.join(support.path, 'kasir_local.restore.$timestamp'));
+      final recovery = File(p.join(support.path, 'kasir_local.before_restore'));
+      final recoverySnapshot = File(
+        p.join(documents.path, 'kasir_before_restore_$timestamp.sqlite'),
+      );
+      await widget.db.createBackupSnapshot(recoverySnapshot);
+      await AppDatabase.validateBackup(recoverySnapshot);
+      await backup.copy(staging.path);
+      await AppDatabase.validateBackup(staging);
+      await widget.db.close();
+
+      var targetMoved = false;
+      var replacementInstalled = false;
+      try {
+        if (await target.exists()) {
+          if (await recovery.exists()) await recovery.delete();
+          await target.rename(recovery.path);
+          targetMoved = true;
+        }
+        await staging.rename(target.path);
+        replacementInstalled = true;
+        await AppDatabase.validateBackup(target);
+      } catch (error) {
+        if (replacementInstalled && await target.exists()) {
+          await target.delete();
+        }
+        if (targetMoved && await recovery.exists()) {
+          await recovery.rename(target.path);
+        }
+        if (mounted) {
+          await showDialog<void>(
+            context: context,
+            builder: (_) => AlertDialog(
+              title: const Text('Restore gagal'),
+              content: Text(
+                'Database sebelumnya dipulihkan. Tutup lalu buka kembali '
+                'aplikasi. Detail: $error',
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Tutup aplikasi'),
+                ),
+              ],
+            ),
+          );
+        }
+        await SystemNavigator.pop();
+        return;
+      }
+      await SystemNavigator.pop();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Restore gagal: $error')));
+      }
+    } finally {
+      if (staging != null && await staging.exists()) {
+        await staging.delete();
+      }
+    }
   }
 
   @override

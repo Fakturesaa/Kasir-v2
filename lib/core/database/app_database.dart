@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 part 'app_database.g.dart';
 
@@ -30,6 +31,11 @@ typedef SaleReceipt = ({
 });
 
 typedef PurchaseLineInput = ({int productId, int quantity, int unitCost});
+
+int supplierPurchaseDue(Purchase purchase) {
+  final due = purchase.total - purchase.paidAmount - purchase.creditApplied;
+  return due > 0 ? due : 0;
+}
 
 class Categories extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -140,6 +146,7 @@ class Purchases extends Table {
   IntColumn get supplierId => integer().references(Suppliers, #id)();
   IntColumn get total => integer()();
   IntColumn get paidAmount => integer().withDefault(const Constant(0))();
+  IntColumn get creditApplied => integer().withDefault(const Constant(0))();
   TextColumn get status => text().withDefault(const Constant('DITERIMA'))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
@@ -166,6 +173,26 @@ class SupplierPayments extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+class SupplierCredits extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get supplierId => integer().references(Suppliers, #id)();
+  IntColumn get purchaseId => integer().references(Purchases, #id)();
+  IntColumn get amount => integer()();
+  IntColumn get remainingAmount => integer()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class SupplierCreditApplications extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get creditId =>
+      integer().references(SupplierCredits, #id, onDelete: KeyAction.cascade)();
+  IntColumn get purchaseId =>
+      integer().references(Purchases, #id, onDelete: KeyAction.cascade)();
+  IntColumn get amount => integer()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 class Expenses extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get category => text()();
@@ -189,13 +216,59 @@ class Expenses extends Table {
     Purchases,
     PurchaseItems,
     SupplierPayments,
+    SupplierCredits,
+    SupplierCreditApplications,
     Expenses,
   ],
 )
 class AppDatabase extends _$AppDatabase {
+  static const schemaVersionNumber = 13;
+
   AppDatabase() : super(_openConnection());
 
   AppDatabase.forTesting(super.e);
+
+  Future<void> createBackupSnapshot(File destination) async {
+    if (await destination.exists()) {
+      throw FileSystemException(
+        'File backup tujuan sudah ada',
+        destination.path,
+      );
+    }
+    await destination.parent.create(recursive: true);
+    await customStatement('VACUUM INTO ?', [destination.path]);
+  }
+
+  static Future<void> validateBackup(File backup) async {
+    if (!await backup.exists()) {
+      throw FileSystemException('File backup tidak ditemukan', backup.path);
+    }
+    final validationDatabase = sqlite.sqlite3.open(
+      backup.path,
+      mode: sqlite.OpenMode.readOnly,
+    );
+    try {
+      final result = validationDatabase.select('PRAGMA integrity_check');
+      if (result.length != 1 || result.single['integrity_check'] != 'ok') {
+        throw StateError('Integritas database backup tidak valid');
+      }
+      final version = validationDatabase
+          .select('PRAGMA user_version')
+          .single['user_version'];
+      if (version is! int || version <= 0 || version > schemaVersionNumber) {
+        throw StateError('Versi database backup tidak didukung');
+      }
+      final tables = validationDatabase
+          .select("SELECT name FROM sqlite_master WHERE type = 'table'")
+          .map((row) => row['name'])
+          .toSet();
+      if (!tables.containsAll(['products', 'transactions', 'store_settings'])) {
+        throw StateError('File bukan backup database POS yang valid');
+      }
+    } finally {
+      validationDatabase.close();
+    }
+  }
 
   Future<SaleReceipt> createSale({
     required String transactionNumber,
@@ -465,6 +538,11 @@ class AppDatabase extends _$AppDatabase {
           paidAmount: Value(paidAmount),
         ),
       );
+      await _applyAvailableSupplierCredits(
+        supplierId: supplierId,
+        purchaseId: purchaseId,
+        maximumAmount: total - paidAmount,
+      );
       for (final item in items) {
         final product = await (select(
           products,
@@ -618,6 +696,12 @@ class AppDatabase extends _$AppDatabase {
       }
       await (update(purchases)..where((row) => row.id.equals(purchaseId)))
           .write(const PurchasesCompanion(status: Value('DITERIMA')));
+      await _applyAvailableSupplierCredits(
+        supplierId: purchase.supplierId,
+        purchaseId: purchase.id,
+        maximumAmount:
+            purchase.total - purchase.paidAmount - purchase.creditApplied,
+      );
     });
   }
 
@@ -647,7 +731,7 @@ class AppDatabase extends _$AppDatabase {
         purchases,
       )..where((row) => row.id.equals(purchaseId))).getSingleOrNull();
       if (purchase == null) throw StateError('Pembelian tidak ditemukan');
-      final due = purchase.total - purchase.paidAmount;
+      final due = purchase.total - purchase.paidAmount - purchase.creditApplied;
       if (amount > due) throw ArgumentError('Pembayaran melebihi sisa utang');
       await into(supplierPayments).insert(
         SupplierPaymentsCompanion.insert(
@@ -664,6 +748,59 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  Future<void> _applyAvailableSupplierCredits({
+    required int supplierId,
+    required int purchaseId,
+    required int maximumAmount,
+  }) async {
+    if (maximumAmount <= 0) return;
+    final credits =
+        await (select(supplierCredits)
+              ..where(
+                (row) =>
+                    row.supplierId.equals(supplierId) &
+                    row.remainingAmount.isBiggerThanValue(0),
+              )
+              ..orderBy([
+                (row) => OrderingTerm.asc(row.createdAt),
+                (row) => OrderingTerm.asc(row.id),
+              ]))
+            .get();
+    var amountLeft = maximumAmount;
+    var appliedAmount = 0;
+    for (final credit in credits) {
+      if (amountLeft == 0) break;
+      final amount = credit.remainingAmount < amountLeft
+          ? credit.remainingAmount
+          : amountLeft;
+      await into(supplierCreditApplications).insert(
+        SupplierCreditApplicationsCompanion.insert(
+          creditId: credit.id,
+          purchaseId: purchaseId,
+          amount: amount,
+        ),
+      );
+      await (update(
+        supplierCredits,
+      )..where((row) => row.id.equals(credit.id))).write(
+        SupplierCreditsCompanion(
+          remainingAmount: Value(credit.remainingAmount - amount),
+        ),
+      );
+      amountLeft -= amount;
+      appliedAmount += amount;
+    }
+    if (appliedAmount == 0) return;
+    final purchase = await (select(
+      purchases,
+    )..where((row) => row.id.equals(purchaseId))).getSingle();
+    await (update(purchases)..where((row) => row.id.equals(purchaseId))).write(
+      PurchasesCompanion(
+        creditApplied: Value(purchase.creditApplied + appliedAmount),
+      ),
+    );
+  }
+
   Future<void> returnPurchaseItems({
     required int purchaseItemId,
     required int quantity,
@@ -677,6 +814,13 @@ class AppDatabase extends _$AppDatabase {
       if (item == null) throw StateError('Item pembelian tidak ditemukan');
       if (quantity > item.quantity - item.returnedQuantity) {
         throw ArgumentError('Jumlah retur melebihi barang yang diterima');
+      }
+      final purchase = await (select(
+        purchases,
+      )..where((row) => row.id.equals(item.purchaseId))).getSingle();
+      final updatedTotal = purchase.total - quantity * item.unitCost;
+      if (updatedTotal < 0) {
+        throw StateError('Nilai retur melebihi total pembelian');
       }
       final product = await (select(
         products,
@@ -694,19 +838,30 @@ class AppDatabase extends _$AppDatabase {
           returnedQuantity: Value(item.returnedQuantity + quantity),
         ),
       );
-      await (update(
-        purchases,
-      )..where((row) => row.id.equals(item.purchaseId))).write(
-        PurchasesCompanion(
-          total: Value(
-            (await (select(purchases)
-                          ..where((row) => row.id.equals(item.purchaseId)))
-                        .getSingle())
-                    .total -
-                quantity * item.unitCost,
+      await (update(purchases)..where((row) => row.id.equals(item.purchaseId)))
+          .write(PurchasesCompanion(total: Value(updatedTotal)));
+      final oldCredit =
+          purchase.paidAmount + purchase.creditApplied - purchase.total;
+      final newCredit =
+          purchase.paidAmount + purchase.creditApplied - updatedTotal;
+      final creditAmount = newCredit > oldCredit
+          ? newCredit - (oldCredit > 0 ? oldCredit : 0)
+          : 0;
+      if (creditAmount > 0) {
+        await into(supplierCredits).insert(
+          SupplierCreditsCompanion.insert(
+            supplierId: purchase.supplierId,
+            purchaseId: purchase.id,
+            amount: creditAmount,
+            remainingAmount: creditAmount,
+            note: Value(
+              note.trim().isEmpty
+                  ? 'Kredit dari retur ${purchase.purchaseNumber}'
+                  : 'Retur ${purchase.purchaseNumber}: ${note.trim()}',
+            ),
           ),
-        ),
-      );
+        );
+      }
       await into(inventoryMovements).insert(
         InventoryMovementsCompanion.insert(
           productId: product.id,
@@ -791,7 +946,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => schemaVersionNumber;
 
   @override
   MigrationStrategy get migration {
@@ -862,10 +1017,23 @@ class AppDatabase extends _$AppDatabase {
             WHERE category_name = ''
           ''');
         }
-        if (from < 12) {
-          // This one-time reset is intentional: the requested new baseline replaces all local data.
-          await _clearAllData();
-          await _seedInitialData();
+        if (from < 13) {
+          await m.addColumn(purchases, purchases.creditApplied);
+          await m.createTable(supplierCredits);
+          await m.createTable(supplierCreditApplications);
+          await customStatement('''
+            INSERT INTO supplier_credits (
+              supplier_id,
+              purchase_id,
+              amount,
+              remaining_amount,
+              note
+            )
+            SELECT supplier_id, id, paid_amount - total, paid_amount - total,
+              'Kredit supplier dari retur sebelum pembaruan'
+            FROM purchases
+            WHERE status = 'DITERIMA' AND paid_amount > total
+          ''');
         }
       },
     );
@@ -881,6 +1049,8 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> _clearAllData() async {
+    await delete(supplierCreditApplications).go();
+    await delete(supplierCredits).go();
     await delete(purchaseItems).go();
     await delete(supplierPayments).go();
     await delete(purchases).go();

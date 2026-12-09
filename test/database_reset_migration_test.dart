@@ -6,22 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_pos/core/database/app_database.dart';
 
-class _Version11Database extends AppDatabase {
-  _Version11Database(super.e) : super.forTesting();
-
-  @override
-  int get schemaVersion => 11;
-}
-
 void main() {
   test(
-    'version 12 upgrade replaces existing local data with JTE defaults',
+    'version 13 upgrade preserves data and migrates outstanding supplier credit',
     () async {
       final directory = await Directory.systemTemp.createTemp(
-        'kasir-db-reset-',
+        'kasir-db-upgrade-',
       );
       final file = File(p.join(directory.path, 'legacy.sqlite'));
-      final oldDatabase = _Version11Database(NativeDatabase(file));
+      final oldDatabase = AppDatabase.forTesting(NativeDatabase(file));
       var oldDatabaseClosed = false;
       addTearDown(() async {
         if (!oldDatabaseClosed) await oldDatabase.close();
@@ -43,7 +36,38 @@ void main() {
               passwordSalt: 'salt',
             ),
           );
+      final product = await (oldDatabase.select(
+        oldDatabase.products,
+      )..where((row) => row.sku.equals('DEMO-SEM-001'))).getSingle();
+      await oldDatabase.createSale(
+        transactionNumber: 'POS-OLD-001',
+        quantities: {product.id: 1},
+        discount: 0,
+        paidAmount: product.salePrice,
+        paymentMethod: 'Tunai',
+      );
+      final supplierId = await oldDatabase
+          .into(oldDatabase.suppliers)
+          .insert(SuppliersCompanion.insert(name: 'Supplier Lama'));
+      await oldDatabase
+          .into(oldDatabase.purchases)
+          .insert(
+            PurchasesCompanion.insert(
+              purchaseNumber: 'PO-OLD-001',
+              supplierId: supplierId,
+              total: 40000,
+              paidAmount: const Value(50000),
+            ),
+          );
 
+      await oldDatabase.customStatement(
+        'DROP TABLE supplier_credit_applications',
+      );
+      await oldDatabase.customStatement('DROP TABLE supplier_credits');
+      await oldDatabase.customStatement(
+        'ALTER TABLE purchases DROP COLUMN credit_applied',
+      );
+      await oldDatabase.customStatement('PRAGMA user_version = 12');
       await oldDatabase.close();
       oldDatabaseClosed = true;
       final upgradedDatabase = AppDatabase.forTesting(NativeDatabase(file));
@@ -55,13 +79,22 @@ void main() {
       final store = await upgradedDatabase
           .select(upgradedDatabase.storeSettings)
           .getSingle();
+      final admin = await upgradedDatabase
+          .select(upgradedDatabase.adminAccounts)
+          .getSingle();
+      final transaction = await upgradedDatabase
+          .select(upgradedDatabase.transactions)
+          .getSingle();
+      final supplierCredit = await upgradedDatabase
+          .select(upgradedDatabase.supplierCredits)
+          .getSingle();
 
       expect(products, hasLength(15));
-      expect(store.storeName, 'JTE Mart');
-      expect(
-        await upgradedDatabase.select(upgradedDatabase.adminAccounts).get(),
-        isEmpty,
-      );
+      expect(store.storeName, 'Nama Sebelumnya');
+      expect(admin.username, 'admin-lama');
+      expect(transaction.transactionNumber, 'POS-OLD-001');
+      expect(supplierCredit.amount, 10000);
+      expect(supplierCredit.remainingAmount, 10000);
     },
   );
 }
