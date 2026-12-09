@@ -16,6 +16,7 @@ import 'package:printing/printing.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/product_import_limits.dart';
 import '../../../core/utils/sales_analytics.dart';
 import '../../../shared/providers.dart';
 
@@ -529,13 +530,19 @@ class ProductManagementScreen extends ConsumerWidget {
         ],
       );
       if (file == null) return;
+      final fileSizeBytes = await file.length();
+      validateProductImportLimits(fileSizeBytes: fileSizeBytes, dataRows: 0);
       final bytes = await file.readAsBytes();
       if (!context.mounted) return;
       final rows = file.name.toLowerCase().endsWith('.csv')
-          ? _parseCsv(utf8.decode(bytes, allowMalformed: true))
+          ? _parseCsv(utf8.decode(bytes))
           : xlsx.Excel.decodeBytes(bytes).tables.values.first.rows
                 .map((row) => row.map(_excelCellText).toList())
                 .toList();
+      validateProductImportLimits(
+        fileSizeBytes: fileSizeBytes,
+        dataRows: rows.length - 1,
+      );
       if (rows.length < 2) {
         throw const FormatException(
           'File harus memiliki header dan sedikitnya satu baris produk.',
@@ -572,7 +579,41 @@ class ProductManagementScreen extends ConsumerWidget {
       var imported = 0;
       var skipped = 0;
       var invalid = 0;
+      final skuValues = rows
+          .skip(1)
+          .map((row) => value(row, 'sku'))
+          .where((sku) => sku.isNotEmpty)
+          .toSet()
+          .toList();
+      final barcodeValues = rows
+          .skip(1)
+          .map((row) => value(row, 'barcode'))
+          .where((barcode) => barcode.isNotEmpty)
+          .toSet()
+          .toList();
       await db.transaction(() async {
+        final knownSkus = <String>{};
+        for (var start = 0; start < skuValues.length; start += 500) {
+          final chunk = skuValues.skip(start).take(500).toList();
+          final existing = await (db.select(
+            db.products,
+          )..where((item) => item.sku.isIn(chunk))).get();
+          knownSkus.addAll(existing.map((product) => product.sku));
+        }
+        final knownBarcodes = <String>{};
+        for (var start = 0; start < barcodeValues.length; start += 500) {
+          final chunk = barcodeValues.skip(start).take(500).toList();
+          final existing = await (db.select(
+            db.products,
+          )..where((item) => item.barcode.isIn(chunk))).get();
+          knownBarcodes.addAll(
+            existing.map((product) => product.barcode).whereType<String>(),
+          );
+        }
+        final categoryIds = {
+          for (final category in await db.select(db.categories).get())
+            category.name: category.id,
+        };
         for (final row in rows.skip(1)) {
           if (row.every((cell) => cell.trim().isEmpty)) continue;
           final sku = value(row, 'sku');
@@ -607,26 +648,17 @@ class ProductManagementScreen extends ConsumerWidget {
             invalid++;
             continue;
           }
-          final duplicateSku = await (db.select(
-            db.products,
-          )..where((item) => item.sku.equals(sku))).getSingleOrNull();
-          final duplicateBarcode = barcode.isEmpty
-              ? null
-              : await (db.select(db.products)
-                      ..where((item) => item.barcode.equals(barcode)))
-                    .getSingleOrNull();
-          if (duplicateSku != null || duplicateBarcode != null) {
+          if (knownSkus.contains(sku) ||
+              (barcode.isNotEmpty && knownBarcodes.contains(barcode))) {
             skipped++;
             continue;
           }
-          var category = await (db.select(
-            db.categories,
-          )..where((item) => item.name.equals(categoryName))).getSingleOrNull();
           final categoryId =
-              category?.id ??
+              categoryIds[categoryName] ??
               await db
                   .into(db.categories)
                   .insert(CategoriesCompanion.insert(name: categoryName));
+          categoryIds[categoryName] = categoryId;
           final active = ![
             'NONAKTIF',
             'INACTIVE',
@@ -673,6 +705,8 @@ class ProductManagementScreen extends ConsumerWidget {
                   ),
                 );
           }
+          knownSkus.add(sku);
+          if (barcode.isNotEmpty) knownBarcodes.add(barcode);
           imported++;
         }
       });
