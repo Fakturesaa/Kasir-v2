@@ -543,7 +543,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
       ('Supplier & pembelian', Icons.local_shipping_rounded),
       ('Pengeluaran', Icons.account_balance_wallet_rounded),
     ];
-    return Container(
+    return Material(
       color: AppTheme.primaryDark,
       child: SafeArea(
         child: Column(
@@ -560,10 +560,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                       color: Colors.white.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.all(Radius.circular(13)),
                     ),
-                    child: Icon(
-                      Icons.storefront_outlined,
-                      color: AppTheme.accent,
-                    ),
+                    child: Icon(Icons.storefront_outlined, color: Colors.white),
                   ),
                   SizedBox(width: 12),
                   Expanded(
@@ -622,35 +619,40 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                         ),
                       )
                     : null,
-                child: ListTile(
-                  leading: Icon(
-                    item.$2,
-                    color: selected ? AppTheme.accent : Colors.white70,
-                    size: 20,
-                  ),
-                  title: Text(
-                    item.$1,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                child: Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    leading: Icon(
+                      item.$2,
+                      color: selected ? Colors.white : Colors.white70,
+                      size: 20,
                     ),
+                    title: Text(
+                      item.$1,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    onTap: () {
+                      if (isPersistent) {
+                        setState(() => selectedIndex = index);
+                      } else if (index != 0) {
+                        final destination = _managementPage(
+                          index,
+                          showBackButton: true,
+                        );
+                        Navigator.of(
+                          context,
+                        ).push(MaterialPageRoute(builder: (_) => destination));
+                      } else {
+                        Navigator.pop(context);
+                      }
+                    },
                   ),
-                  onTap: () {
-                    if (isPersistent) {
-                      setState(() => selectedIndex = index);
-                    } else if (index != 0) {
-                      final destination = _managementPage(
-                        index,
-                        showBackButton: true,
-                      );
-                      Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute(builder: (_) => destination));
-                    } else {
-                      Navigator.pop(context);
-                    }
-                  },
                 ),
               );
             }),
