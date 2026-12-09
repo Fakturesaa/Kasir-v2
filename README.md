@@ -104,15 +104,17 @@ windows/          runner Windows (metadata produk ada di runner/Runner.rc)
 
 Aplikasi **belum siap untuk distribusi publik**. Yang masih terbuka:
 
-1. Pagination/filter SQL untuk riwayat penjualan, pengeluaran, pembelian, dan laporan: sudah
-   dikerjakan di branch `fix/release-audit` (menunggu commit/merge).
-2. CI Windows, README, dan metadata produk Windows: sudah tersedia (CI aktif setelah workflow
-   dipush; metadata produk memakai `Kasir V2` / `Kasir POS` dengan migrasi database lama otomatis).
-3. Lockout admin: sudah dipersist ke database (schema 14). Menutup dialog atau memulai ulang
-   aplikasi tidak mereset penghitung percobaan gagal.
-4. Audit advisori dependensi, keamanan, dan aksesibilitas (keyboard, screen reader, kontras).
-5. Persyaratan distribusi: identitas penerbit final, sertifikat code-signing, installer dan
-   mekanisme update, kebijakan privasi/ketentuan jual, dukungan pengguna, serta backup di luar
-   perangkat.
+1. Pagination/filter SQL untuk riwayat penjualan, pengeluaran, pembelian, dan laporan sudah
+   dipush ke `fix/release-audit` (`26559c1`).
+2. CI Windows, README, metadata produk Windows, dan migrasi database lama sudah dipush
+   (`5bb5865`).
+3. Lockout admin persisten (schema 14) sudah dipush (`54ba126`); menutup dialog atau memulai
+   ulang aplikasi tidak mereset penghitung percobaan gagal.
+4. Audit advisori dependensi, keamanan, dan aksesibilitas masih berlangsung. Pemeriksaan OSV
+   menghasilkan nol advisori untuk 120 paket Pub ter-resolve. Work factor PBKDF2 saat ini 310.000
+   (kompromi terukur, di bawah 600.000 yang disebut rekomendasi OWASP dalam kode); keyboard dan
+   screen reader Windows masih memerlukan verifikasi manual.
+5. Persyaratan distribusi eksternal masih terbuka. Rincian status dan keputusan yang diperlukan
+   ada di [RELEASE_REQUIREMENTS.md](RELEASE_REQUIREMENTS.md).
 
 Jangan mengklaim aplikasi siap jual atau dipublikasikan sebelum semua hal di atas selesai.
