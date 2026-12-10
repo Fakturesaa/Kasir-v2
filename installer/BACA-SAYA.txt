@@ -1,0 +1,36 @@
+KASIR POS - PANDUAN SINGKAT
+
+A. JIKA MEMAKAI INSTALLER
+1. Jalankan file KasirPOS-<versi>-Setup.exe.
+2. Ikuti wizard. Installer memasang aplikasi untuk user Windows saat ini,
+   jadi tidak perlu hak administrator.
+3. Buka aplikasi dari shortcut Start Menu atau Desktop.
+
+B. JIKA MEMAKAI PAKET PORTABEL (ZIP)
+1. Ekstrak SELURUH isi ZIP ke satu folder, misalnya D:\KasirPos.
+2. Jalankan flutter_pos.exe dari dalam folder tersebut.
+3. JANGAN memindahkan atau menjalankan hanya flutter_pos.exe. Semua DLL dan
+   folder data harus tetap berada di folder yang sama.
+
+C. PERINGATAN WINDOWS
+- Build ini belum ditandatangani (unsigned). Jika muncul "Windows protected
+  your PC", klik More info lalu Run anyway.
+- Jika antivirus menghapus sqlite3.dll, tambahkan folder aplikasi ke
+  pengecualian antivirus, lalu ekstrak ulang ZIP.
+- Jika muncul error VCRUNTIME140.dll, instal Microsoft Visual C++ 2015-2022
+  Redistributable (x64).
+
+D. DATA DAN BACKUP
+- Data TIDAK disimpan di folder aplikasi. Lokasinya:
+  %APPDATA%\Kasir V2\Kasir POS\kasir_local.sqlite
+- Pindah komputer:
+  1. Di komputer lama: Pengaturan > Backup Database.
+     File backup ada di Documents\kasir_backup.sqlite.
+  2. Salin file backup ke folder Documents komputer baru.
+  3. Di komputer baru: Pengaturan > Restore Database.
+- Lakukan backup rutin. Jangan mengandalkan satu perangkat saja.
+
+E. BANTUAN
+- Kontak: [ISI ALAMAT EMAIL / NOMOR DUKUNGAN]
+- Sertakan versi aplikasi dan langkah yang menyebabkan masalah.
+- Jangan mengirim file database berisi data pelanggan tanpa enkripsi.
