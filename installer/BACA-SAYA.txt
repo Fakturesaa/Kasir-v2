@@ -40,18 +40,27 @@ D. DATA DAN BACKUP
 - Lakukan backup rutin. Jangan mengandalkan satu perangkat saja.
 
 E. PEMBARUAN (MANUAL)
-- Aplikasi tidak memiliki pembaruan otomatis.
-- Untuk versi baru: unduh installer versi terbaru dari penjual, lalu jalankan
+- Aplikasi ini gratis dan tidak memiliki pembaruan otomatis.
+- Untuk versi baru: unduh installer versi terbaru dari pengembang, lalu jalankan
   installer tersebut. Data di %APPDATA% tidak dihapus.
 - Lakukan Backup Database sebelum memasang versi baru.
 
 F. BANTUAN
 - Email   : anipcode@gmail.com
 - WhatsApp: +62 821-3338-581
-- Jam respons: Senin-Jumat, 16.00-20.00 WIB (target balasan maksimal 1x24 jam
-  pada hari kerja).
+- Dukungan diberikan secara sukarela (best effort) pada hari kerja,
+  Senin-Jumat, 16.00-20.00 WIB. Tidak ada jaminan waktu respons.
 - Sertakan versi aplikasi dan langkah yang menyebabkan masalah.
 - Jangan mengirim file database berisi data pelanggan tanpa enkripsi.
 
-G. PENJUAL
+G. LISENSI
+- Gratis (Rp 0) untuk keperluan pribadi maupun usaha/toko komersial.
+- Boleh dipasang di beberapa perangkat yang Anda gunakan dan dibagikan dalam
+  bentuk installer asli yang tidak dimodifikasi.
+- Dilarang menjual aplikasi ini, mendistribusikan versi modifikasi, atau
+  membongkarnya (kecuali diizinkan hukum).
+- Aplikasi disediakan "sebagaimana adanya", tanpa jaminan.
+- Ketentuan lengkap: TERMS.md. Kebijakan privasi: PRIVACY.md.
+
+H. PENGEMBANG
 Anif Fakturesa Ravael dan Ibnu Abi Zakariya

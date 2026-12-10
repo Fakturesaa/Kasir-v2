@@ -69,9 +69,11 @@ try {
   }
   Copy-Item (Join-Path $release 'data\flutter_assets') (Join-Path $dataTarget 'flutter_assets') -Recurse -Force
   Copy-Item (Join-Path $root 'installer\BACA-SAYA.txt') (Join-Path $target 'BACA-SAYA.txt') -Force
+  Copy-Item (Join-Path $root 'PRIVACY.md') (Join-Path $target 'PRIVACY.md') -Force
+  Copy-Item (Join-Path $root 'TERMS.md') (Join-Path $target 'TERMS.md') -Force
 
   # Tolak paket yang memuat file tak dikenal (mis. sisa folder proyek lain).
-  $allowedTopLevel = @('flutter_pos.exe', 'flutter_windows.dll', 'sqlite3.dll', 'native_assets.json', 'BACA-SAYA.txt', 'data', 'pdfium.dll', 'printing_plugin.dll', 'file_selector_windows_plugin.dll')
+  $allowedTopLevel = @('flutter_pos.exe', 'flutter_windows.dll', 'sqlite3.dll', 'native_assets.json', 'BACA-SAYA.txt', 'PRIVACY.md', 'TERMS.md', 'data', 'pdfium.dll', 'printing_plugin.dll', 'file_selector_windows_plugin.dll')
   $unexpected = Get-ChildItem $target -Force | Where-Object { $allowedTopLevel -notcontains $_.Name } | Select-Object -ExpandProperty Name
   if ($unexpected) {
     throw "Paket memuat file tak diharapkan: $($unexpected -join ', ')"
