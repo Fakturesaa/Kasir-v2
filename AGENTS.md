@@ -2,6 +2,10 @@
 
 Dokumen ini adalah handoff progres untuk AI/kontributor berikutnya. Target tahap pertama yang disepakati adalah aplikasi Flutter POS untuk Windows desktop. Jangan menyatakan aplikasi siap dijual atau dipublikasikan sebelum pekerjaan tertunda dan kebutuhan eksternal di bawah dituntaskan.
 
+## Aturan handoff (wajib)
+
+Jika sesi mendekati batas konteks, waktu, atau kuota: **sebelum berhenti, tulis progres ke `AGENTS.md`**. Catat apa yang sudah selesai, file yang berubah, perintah verifikasi yang sudah/belum dijalankan, commit yang dibuat, dan langkah berikutnya. Jangan meninggalkan sesi tanpa catatan, agar AI berikutnya tidak mengulang pekerjaan atau merusak perubahan yang ada.
+
 ## Status Git
 
 - Kerjakan perubahan audit pada branch `fix/release-audit`, yang melacak `origin/fix/release-audit`.
@@ -136,3 +140,78 @@ Jangan menyatakan aplikasi siap rilis. Pertahankan perubahan/untracked yang suda
 ada; khususnya jangan menyentuh `skills/`, `_demo_build/`, `_dist/`, atau
 `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`.
 
+
+## Update progres — 10 Desember 2026 (paket distribusi + preflight)
+
+Status: aplikasi kini bisa dipaketkan sebagai ZIP portabel yang divalidasi dan
+installer Inno Setup per-user. Error `sqlite3_initialize` di komputer lain
+ditangani dengan layar peringatan yang jelas. Branch `fix/release-audit` memiliki
+commit baru; item #5 tetap belum selesai karena keputusan eksternal.
+
+### Yang selesai di sesi ini
+
+- `feat: use neutral default store name for new databases` (`dd031f5`):
+  default nama toko baru `Toko Saya` (bukan `JTE Mart`) di skema, fallback UI,
+  dan test. Nama toko yang sudah tersimpan tidak diubah.
+- `feat: detect incomplete Windows bundles before opening the database`
+  (`f575eb6`): `lib/core/utils/installation_check.dart` memeriksa
+  `flutter_pos.exe`, `flutter_windows.dll`, `sqlite3.dll`, `native_assets.json`,
+  `data/app.so`, `data/icudtl.dat`, serta entri sqlite3 pada
+  `data/flutter_assets/NativeAssetsManifest.json`. Jika kurang, aplikasi
+  menampilkan `InstallationErrorApp` ("Instalasi Kasir POS tidak lengkap") dengan
+  daftar file hilang, folder aplikasi, tombol buka folder, dan tombol keluar.
+  Pemeriksaan hanya aktif di release Windows, sehingga `flutter run`/`flutter test`
+  tidak terpengaruh. Judul jendela menjadi `Kasir POS`.
+- `build: add validated Windows ZIP packaging and Inno Setup installer`
+  (`b26fe0e`): `tool/package_windows.ps1` membuat
+  `build\dist\KasirPOS-<versi>-win64.zip` + `.sha256.txt`, menolak paket tidak
+  lengkap, dan menolak file tak dikenal. `installer/kasir_pos.iss` memasang
+  per-user ke `%LOCALAPPDATA%\Programs\Kasir POS` tanpa admin;
+  `installer/BACA-SAYA.txt` ikut dipaketkan.
+- Perbaikan paket: folder `build\windows\...\Release` ternyata tercemar
+  `data\skills`, `.agents`, `.claude`, `store-dashboard`, dan `skills-lock.json`
+  dari pekerjaan lain. Skrip lama menyalin seluruh `data`, sehingga ZIP dan
+  installer memuat `data\skills\frontend-design`. Sekarang skrip hanya menyalin
+  `data\app.so`, `data\icudtl.dat`, dan `data\flutter_assets`, dan installer
+  memakai daftar file eksplisit. ZIP akhir bersih (22 entri) dan installer tidak
+  memuat file tersebut. **Jangan** menambahkan kembali penyalinan `data\*`.
+- Inno Setup: `Indonesian.isl` tidak tersedia di Inno Setup 6.7.3, jadi wizard
+  memakai bahasa Inggris; catatan ada di `installer/kasir_pos.iss`.
+
+### Verifikasi yang sudah dijalankan
+
+- `dart format --output=none --set-exit-if-changed lib test` → bersih.
+- `flutter analyze` → No issues found.
+- `flutter test` → 69 test lulus.
+- `flutter build windows --release` → sukses.
+- `powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1 -SkipBuild -Installer`
+  → ZIP + installer sukses; SHA-256 tercatat di file `.sha256.txt`.
+- ZIP diekstrak ke folder kosong dan dijalankan: judul `Kasir POS`, katalog tampil.
+- Installer diuji silent install (`/VERYSILENT /DIR=...`): layout benar, aplikasi
+  berjalan, uninstaller menghapus file aplikasi dan tidak menghapus database
+  pengguna di `%APPDATA%`.
+- Uji regresi preflight: `sqlite3.dll` dihapus dari folder instalasi → layar
+  "Instalasi Kasir POS tidak lengkap" tampil dan menyebut `sqlite3.dll`; tidak ada
+  lagi error FFI mentah.
+- Belum diuji: PC Windows bersih tanpa Flutter/Visual Studio, SmartScreen pada
+  file dari internet, dan penandatanganan.
+
+### Dokumen dan status #5
+
+- Draf `PRIVACY.md` dan `TERMS_OF_SALE.md` ditambahkan (status: draf, belum
+  ditinjau hukum). `RELEASE_REQUIREMENTS.md` dan `README.md` diperbarui.
+- Masih terbuka dan butuh keputusan pemilik: nama legal penerbit, sertifikat
+  code-signing (OV/EV) dan penyimpanan private key, kanal distribusi/update,
+  finalisasi legal + yurisdiksi, kanal dukungan, backup di luar perangkat, serta
+  uji installer di PC bersih. Jangan menyatakan siap jual sebelum itu selesai.
+
+### Langkah berikutnya
+
+1. Uji ZIP/installer di PC Windows bersih dan catat hasilnya.
+2. Putuskan identitas penerbit + sertifikat; aktifkan `SignTool` di
+   `installer/kasir_pos.iss` dan tandatangani exe, DLL, installer, uninstaller.
+3. Finalkan `PRIVACY.md`/`TERMS_OF_SALE.md`, isi kontak dukungan, dan tetapkan
+   backup off-device.
+4. Jangan sentuh/commit `skills/`, `_demo_build/`, `_dist/`,
+   `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`. Artefak build ada di `build/`
+   (gitignored).
