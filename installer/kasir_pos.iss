@@ -3,8 +3,8 @@
 ; Kompilasi:
 ;   powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1 -Installer
 ;
-; Aplikasi gratis (freeware); AppPublisher sudah diisi nama pengembang.
-; Perbarui AppPublisher bila pengembang berganti.
+; Penjualan pribadi, lisensi 1 toko. AppPublisher sudah diisi nama pengembang.
+; Panduan pemasangan diserahkan via WhatsApp (tidak dipaketkan).
 ; Build harus sudah dibuat: flutter build windows --release
 
 #define MyAppName "Kasir POS"
@@ -54,13 +54,11 @@ Source: "..\build\windows\x64\runner\Release\native_assets.json"; DestDir: "{app
 Source: "..\build\windows\x64\runner\Release\data\app.so"; DestDir: "{app}\data"; Flags: ignoreversion
 Source: "..\build\windows\x64\runner\Release\data\icudtl.dat"; DestDir: "{app}\data"; Flags: ignoreversion
 Source: "..\build\windows\x64\runner\Release\data\flutter_assets\*"; DestDir: "{app}\data\flutter_assets"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "BACA-SAYA.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\PRIVACY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\TERMS.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{group}\Panduan Singkat"; Filename: "{app}\BACA-SAYA.txt"
 Name: "{group}\Ketentuan Penggunaan"; Filename: "{app}\TERMS.md"
 Name: "{group}\Kebijakan Privasi"; Filename: "{app}\PRIVACY.md"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
