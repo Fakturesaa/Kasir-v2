@@ -126,7 +126,7 @@ class InventoryMovements extends Table {
 
 class StoreSettings extends Table {
   IntColumn get id => integer().withDefault(const Constant(1))();
-  TextColumn get storeName => text().withDefault(const Constant('JTE Mart'))();
+  TextColumn get storeName => text().withDefault(const Constant('Toko Saya'))();
   TextColumn get address => text().withDefault(const Constant(''))();
   TextColumn get phone => text().withDefault(const Constant(''))();
   IntColumn get taxPercent => integer().withDefault(const Constant(0))();

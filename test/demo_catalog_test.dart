@@ -15,7 +15,7 @@ void main() {
     await database.close();
   });
 
-  test('empty database receives the JTE Mart catalog once', () async {
+  test('empty database receives the default catalog once', () async {
     await database.seedInitialData();
 
     final products = await database.select(database.products).get();
@@ -44,7 +44,7 @@ void main() {
     }
     expect(
       (await database.select(database.storeSettings).getSingle()).storeName,
-      'JTE Mart',
+      'Toko Saya',
     );
 
     await database.seedInitialData();
@@ -103,7 +103,7 @@ void main() {
       expect(await database.select(database.expenses).get(), isEmpty);
       expect(
         (await database.select(database.storeSettings).getSingle()).storeName,
-        'JTE Mart',
+        'Toko Saya',
       );
       expect(await database.select(database.products).get(), hasLength(15));
       final restoredProduct = await (database.select(

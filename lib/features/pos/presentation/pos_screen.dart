@@ -871,7 +871,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         .read(databaseProvider)
         .select(ref.read(databaseProvider).storeSettings)
         .getSingleOrNull();
-    final storeName = settings?.storeName ?? 'JTE Mart';
+    final storeName = settings?.storeName ?? 'Toko Saya';
     final receiptTime = DateFormat(
       'dd MMM yyyy · HH:mm',
       'id_ID',

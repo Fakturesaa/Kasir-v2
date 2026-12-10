@@ -13,5 +13,5 @@ final storeNameProvider = StreamProvider<String>((ref) {
   return database
       .select(database.storeSettings)
       .watch()
-      .map((settings) => settings.firstOrNull?.storeName ?? 'JTE Mart');
+      .map((settings) => settings.firstOrNull?.storeName ?? 'Toko Saya');
 });

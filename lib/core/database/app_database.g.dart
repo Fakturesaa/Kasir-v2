@@ -3899,7 +3899,7 @@ class $StoreSettingsTable extends StoreSettings
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultValue: const Constant('JTE Mart'),
+    defaultValue: const Constant('Toko Saya'),
   );
   static const VerificationMeta _addressMeta = const VerificationMeta(
     'address',
