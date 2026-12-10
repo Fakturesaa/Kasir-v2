@@ -120,7 +120,7 @@ windows/          runner Windows (metadata produk ada di runner/Runner.rc)
 
 ## Status rilis
 
-Aplikasi **belum siap untuk distribusi publik**. Yang masih terbuka:
+Aplikasi **belum siap untuk distribusi publik secara luas**. Yang masih terbuka:
 
 1. Pagination/filter SQL untuk riwayat penjualan, pengeluaran, pembelian, dan laporan sudah
    dipush ke `fix/release-audit` (`26559c1`).
@@ -132,34 +132,39 @@ Aplikasi **belum siap untuk distribusi publik**. Yang masih terbuka:
    (`aca2e54`, `cfca2cd`, `eced473`). Pemeriksaan OSV menghasilkan nol advisori
    untuk paket Pub ter-resolve. Keyboard, screen reader, forced colors, dan zoom
    pada Windows masih memerlukan verifikasi manual.
-5. Distribusi eksternal sebagian sudah disiapkan: skrip paket ZIP + installer
-   Inno Setup, panduan pengguna, `PRIVACY.md`, dan `TERMS_OF_SALE.md`. Penjual
-   dan kanal dukungan sudah ditetapkan. Yang masih terbuka: **code-signing**,
-   review hukum, backup di luar perangkat, dan uji installer di PC bersih.
+5. Distribusi gratis sebagian sudah disiapkan: skrip paket ZIP + installer
+   Inno Setup, panduan pengguna, `PRIVACY.md`, dan `TERMS.md`. Pengembang
+   dan kanal dukungan sudah ditetapkan. Yang masih terbuka: **code-signing**
+   (agar tidak diblokir Smart App Control), review dokumen, backup di luar
+   perangkat, dan uji installer di PC bersih.
    Rincian ada di [RELEASE_REQUIREMENTS.md](RELEASE_REQUIREMENTS.md).
 
-Jangan mengklaim aplikasi siap jual atau dipublikasikan sebelum semua hal di atas selesai.
+Jangan mengklaim aplikasi "bebas peringatan Windows" atau siap dipublikasikan secara luas
+sebelum semua hal di atas selesai.
 
-## Penjual, dukungan, dan pembaruan
+## Pengembang, dukungan, dan pembaruan
 
-- Penjual: **Anif Fakturesa Ravael dan Ibnu Abi Zakariya**.
-- Dukungan: **anipcode@gmail.com** · **+62 821-3338-581** (WhatsApp).
-- Pembaruan bersifat **manual**: unduh installer versi baru dari penjual, backup
+- Aplikasi **gratis** untuk pribadi maupun usaha/toko komersial (freeware, kode tertutup).
+- Pengembang: **Anif Fakturesa Ravael dan Ibnu Abi Zakariya**.
+- Dukungan: **anipcode@gmail.com** · **+62 821-3338-581** (WhatsApp), best effort.
+- Pembaruan bersifat **manual**: unduh installer versi baru dari pengembang, backup
   database, lalu jalankan installer. Tidak ada pembaruan otomatis.
-- Kebijakan privasi: [PRIVACY.md](PRIVACY.md). Ketentuan jual: [TERMS_OF_SALE.md](TERMS_OF_SALE.md).
+- Kebijakan privasi: [PRIVACY.md](PRIVACY.md). Ketentuan penggunaan: [TERMS.md](TERMS.md).
 
-## Untuk dijual
+## Sebelum distribusi gratis
 
-Minimal yang harus beres sebelum menerima pembayaran:
+Minimal yang sebaiknya beres sebelum dibagikan luas:
 
-1. ~~Tetapkan nama legal penjual~~ → sudah: Anif Fakturesa Ravael dan Ibnu Abi
-   Zakariya (tercantum di installer, `PRIVACY.md`, dan `TERMS_OF_SALE.md`).
-2. Beli **sertifikat code-signing** dan tandatangani exe, DLL, installer, serta uninstaller.
-   Tanpa ini, Windows 11 dengan Smart App Control akan memblokir aplikasi.
-3. Mintakan **review hukum** untuk `PRIVACY.md` dan `TERMS_OF_SALE.md`, lalu finalkan.
+1. ~~Tetapkan nama pengembang~~ → sudah: Anif Fakturesa Ravael dan Ibnu Abi
+   Zakariya (tercantum di installer, `PRIVACY.md`, dan `TERMS.md`).
+2. **Code-signing** sangat disarankan. Tanpa ini, Windows 11 dengan Smart App
+   Control akan memblokir aplikasi meskipun gratis.
+3. Mintakan **review** untuk `PRIVACY.md` dan `TERMS.md` (belum wajib untuk
+   penggunaan terbatas, tetapi penting bila dipakai untuk data pelanggan nyata).
 4. ~~Sediakan kanal dukungan~~ → sudah: anipcode@gmail.com dan +62 821-3338-581.
 5. Tetapkan solusi **backup di luar perangkat** dan uji restore.
 6. Uji installer serta ZIP di PC Windows bersih (tanpa Flutter/Visual Studio).
 
 Tanpa langkah 2, Windows akan menampilkan peringatan penerbit tidak dikenal (SmartScreen)
-atau memblokir aplikasi sepenuhnya (Smart App Control).
+atau memblokir aplikasi sepenuhnya (Smart App Control). Panduan menonaktifkan Smart App
+Control sementara ada di `installer/BACA-SAYA.txt`.

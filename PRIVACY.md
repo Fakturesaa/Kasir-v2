@@ -6,18 +6,18 @@ Berlaku sejak: **10 Desember 2026**
 > ditinjau oleh penasihat hukum. Sesuaikan bila diperlukan sebelum dipakai untuk
 > data pelanggan dalam skala besar.
 
-## 1. Pengendali data
+## 1. Pengembang dan pengendali data
 
-**Anif Fakturesa Ravael dan Ibnu Abi Zakariya** (penjual perorangan)
+**Anif Fakturesa Ravael dan Ibnu Abi Zakariya** (perorangan)
 Indonesia
 
-Kontak privasi: **anipcode@gmail.com** · **+62 821-3338-581**
+Kontak: **anipcode@gmail.com** · **+62 821-3338-581**
 Alamat lengkap dapat diminta melalui kontak tersebut.
 
 ## 2. Ringkasan
 
-Kasir POS adalah aplikasi kasir desktop yang berjalan **secara lokal di
-komputer pengguna**. Aplikasi tidak memiliki server, tidak mengirim data ke
+Kasir POS adalah aplikasi kasir desktop **gratis** yang berjalan **secara lokal
+di komputer pengguna**. Aplikasi tidak memiliki server, tidak mengirim data ke
 internet, dan tidak memiliki telemetri atau iklan.
 
 ## 3. Data yang disimpan

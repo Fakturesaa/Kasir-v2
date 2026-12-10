@@ -216,42 +216,49 @@ commit baru; item #5 tetap belum selesai karena keputusan eksternal.
    `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`. Artefak build ada di `build/`
    (gitignored).
 
-## Keputusan pemilik — 10 Desember 2026
+### Keputusan pemilik — 10 Desember 2026 (diperbarui: gratis)
 
 Pemilik menetapkan data distribusi berikut; jangan diubah tanpa instruksi baru.
 
-- **Penjual/penerbit**: Anif Fakturesa Ravael dan Ibnu Abi Zakariya (perorangan,
-  Indonesia). Dipakai di `installer/kasir_pos.iss` (AppPublisher),
-  `installer/BACA-SAYA.txt`, `PRIVACY.md`, `TERMS_OF_SALE.md`, dan README.
-- **Dukungan**: `anipcode@gmail.com` dan `+62 821-3338-581` (WhatsApp). Jam
-  respons Senin–Jumat 16.00–20.00 WIB, target balasan 1×24 jam hari kerja.
+- **Model distribusi**: **gratis (freeware, kode tertutup)** untuk keperluan
+  pribadi maupun usaha/toko komersial. Tidak ada harga, invoice, kode lisensi,
+  atau refund. Boleh dipasang di beberapa perangkat dan dibagikan sebagai
+  installer asli tanpa modifikasi; dilarang menjual atau mendistribusikan versi
+  modifikasi.
+- **Pengembang/penerbit**: Anif Fakturesa Ravael dan Ibnu Abi Zakariya
+  (perorangan, Indonesia). Dipakai di `installer/kasir_pos.iss` (AppPublisher),
+  `installer/BACA-SAYA.txt`, `PRIVACY.md`, `TERMS.md`, dan README.
+- **Dukungan**: `anipcode@gmail.com` dan `+62 821-3338-581` (WhatsApp).
+  Best effort, hari kerja Senin–Jumat 16.00–20.00 WIB; tidak ada jaminan waktu
+  respons karena aplikasi gratis.
 - **Pembaruan**: manual. Tidak ada update otomatis. Alur: naikkan versi di
   `pubspec.yaml`, build, buat installer, publikasikan changelog, pengguna
   menjalankan installer baru; data `%APPDATA%` tidak dihapus. Pengguna diminta
   backup sebelum update.
-- **Lisensi & refund** (draf, perlu review): perpetual untuk 1 perangkat/toko;
-  refund dapat diajukan dalam 7 hari bila aplikasi tidak dapat dijalankan dan
-  tidak dapat diperbaiki. Harga mengikuti halaman pembelian.
-- `PRIVACY.md` dan `TERMS_OF_SALE.md` sudah diisi (bukan lagi placeholder),
-  tetapi **belum ditinjau penasihat hukum**. Dokumen ini belum cukup untuk
-  menyatakan siap jual: code-signing belum ada.
+- `PRIVACY.md` dan `TERMS.md` sudah diisi (bukan placeholder), tetapi **belum
+  ditinjau penasihat hukum**. `TERMS_OF_SALE.md` diganti nama menjadi
+  `TERMS.md` karena bukan lagi transaksi jual beli.
+- Status belum siap distribusi luas: code-signing belum ada, dokumen belum
+  ditinjau, installer belum diuji di PC bersih.
 
-### Artefak terbaru (build 10 Desember 2026)
+### Artefak terbaru (build 10 Desember 2026, gratis)
 
 - `build\dist\KasirPOS-1.0.0-win64.zip` — SHA-256
-  `1cf748e6acdfbb7bd480ce6c77d1d67b76d8b7f2d899c4516c39c7502417d0e1`
+  `527f383aae1883843db94d9e81a70865d327896955ae87a5c8722900c01d2a5d`
+  (24 entri; memuat `BACA-SAYA.txt`, `PRIVACY.md`, `TERMS.md`).
 - `build\installer\KasirPOS-1.0.0-Setup.exe` — SHA-256
-  `dd2ba2f37174da8609f288bf98e0f0ee6d5052e3a35f32d903444b859d49a671`
-  (CompanyName installer = nama penjual).
+  `bd8154bf722c1a2873ef0dcc5eec57545b91259e9daeea07e074c075688b77b6`
+  (CompanyName = nama pengembang; memasang panduan, privasi, dan ketentuan).
 - Keduanya **unsigned**; Smart App Control di Windows 11 tetap memblokir.
   Panduan menonaktifkan SAC sementara ada di `installer/BACA-SAYA.txt` bagian C.
 
 ### Langkah berikutnya
 
-1. **Code-signing** tetap wajib sebelum dijual publik. Tanpa itu, Windows 11
-   Smart App Control memblokir aplikasi tanpa tombol "Run anyway".
-2. Review hukum `PRIVACY.md`/`TERMS_OF_SALE.md`; isi alamat lengkap bila CA atau
-   hukum meminta.
+1. **Code-signing** sangat disarankan sebelum distribusi luas. Tanpa itu,
+   Windows 11 Smart App Control memblokir aplikasi tanpa tombol "Run anyway".
+2. Tinjau `PRIVACY.md`/`TERMS.md` bila aplikasi dipakai untuk data pelanggan
+   nyata dalam skala besar.
 3. Uji installer di PC Windows bersih; catat hasil.
 4. Tentukan backup off-device dan uji restore.
-5. Jangan klaim "siap jual" atau "bebas peringatan Windows" sampai signing ada.
+5. Jangan klaim "bebas peringatan Windows" sampai signing ada.
+
