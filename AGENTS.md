@@ -215,3 +215,43 @@ commit baru; item #5 tetap belum selesai karena keputusan eksternal.
 4. Jangan sentuh/commit `skills/`, `_demo_build/`, `_dist/`,
    `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`. Artefak build ada di `build/`
    (gitignored).
+
+## Keputusan pemilik — 10 Desember 2026
+
+Pemilik menetapkan data distribusi berikut; jangan diubah tanpa instruksi baru.
+
+- **Penjual/penerbit**: Anif Fakturesa Ravael dan Ibnu Abi Zakariya (perorangan,
+  Indonesia). Dipakai di `installer/kasir_pos.iss` (AppPublisher),
+  `installer/BACA-SAYA.txt`, `PRIVACY.md`, `TERMS_OF_SALE.md`, dan README.
+- **Dukungan**: `anipcode@gmail.com` dan `+62 821-3338-581` (WhatsApp). Jam
+  respons Senin–Jumat 16.00–20.00 WIB, target balasan 1×24 jam hari kerja.
+- **Pembaruan**: manual. Tidak ada update otomatis. Alur: naikkan versi di
+  `pubspec.yaml`, build, buat installer, publikasikan changelog, pengguna
+  menjalankan installer baru; data `%APPDATA%` tidak dihapus. Pengguna diminta
+  backup sebelum update.
+- **Lisensi & refund** (draf, perlu review): perpetual untuk 1 perangkat/toko;
+  refund dapat diajukan dalam 7 hari bila aplikasi tidak dapat dijalankan dan
+  tidak dapat diperbaiki. Harga mengikuti halaman pembelian.
+- `PRIVACY.md` dan `TERMS_OF_SALE.md` sudah diisi (bukan lagi placeholder),
+  tetapi **belum ditinjau penasihat hukum**. Dokumen ini belum cukup untuk
+  menyatakan siap jual: code-signing belum ada.
+
+### Artefak terbaru (build 10 Desember 2026)
+
+- `build\dist\KasirPOS-1.0.0-win64.zip` — SHA-256
+  `1cf748e6acdfbb7bd480ce6c77d1d67b76d8b7f2d899c4516c39c7502417d0e1`
+- `build\installer\KasirPOS-1.0.0-Setup.exe` — SHA-256
+  `dd2ba2f37174da8609f288bf98e0f0ee6d5052e3a35f32d903444b859d49a671`
+  (CompanyName installer = nama penjual).
+- Keduanya **unsigned**; Smart App Control di Windows 11 tetap memblokir.
+  Panduan menonaktifkan SAC sementara ada di `installer/BACA-SAYA.txt` bagian C.
+
+### Langkah berikutnya
+
+1. **Code-signing** tetap wajib sebelum dijual publik. Tanpa itu, Windows 11
+   Smart App Control memblokir aplikasi tanpa tombol "Run anyway".
+2. Review hukum `PRIVACY.md`/`TERMS_OF_SALE.md`; isi alamat lengkap bila CA atau
+   hukum meminta.
+3. Uji installer di PC Windows bersih; catat hasil.
+4. Tentukan backup off-device dan uji restore.
+5. Jangan klaim "siap jual" atau "bebas peringatan Windows" sampai signing ada.

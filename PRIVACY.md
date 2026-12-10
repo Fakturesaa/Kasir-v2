@@ -1,17 +1,18 @@
 # Kebijakan Privasi Kasir POS
 
-> **STATUS: DRAF — BELUM DITINJAU HUKUM.**
-> Ganti semua teks dalam `[...]`, lalu mintakan peninjauan sesuai yurisdiksi
-> sebelum dijual atau dipakai untuk data pelanggan nyata. Dokumen ini bukan
-> nasihat hukum.
+Berlaku sejak: **10 Desember 2026**
 
-Berlaku sejak: **[tanggal]**
+> Catatan: dokumen ini menjelaskan cara kerja aplikasi saat ini, tetapi belum
+> ditinjau oleh penasihat hukum. Sesuaikan bila diperlukan sebelum dipakai untuk
+> data pelanggan dalam skala besar.
 
 ## 1. Pengendali data
 
-**[Nama penjual / badan usaha]**
-[Alamat]
-[Email kontak privasi]
+**Anif Fakturesa Ravael dan Ibnu Abi Zakariya** (penjual perorangan)
+Indonesia
+
+Kontak privasi: **anipcode@gmail.com** · **+62 821-3338-581**
+Alamat lengkap dapat diminta melalui kontak tersebut.
 
 ## 2. Ringkasan
 
@@ -66,13 +67,20 @@ menghapus database. Untuk menghapus data:
 
 Pengguna dapat melihat dan mengekspor data melalui menu laporan (CSV/Excel/PDF),
 serta menghapus data seperti di atas. Pertanyaan lain dapat dikirim ke
-[email kontak privasi].
+**anipcode@gmail.com**.
 
-## 8. Perubahan kebijakan
+## 8. Pembaruan aplikasi
+
+Pembaruan dilakukan **secara manual**: pengguna mengunduh installer versi baru
+dari kanal distribusi resmi, lalu menjalankannya. Aplikasi tidak memeriksa atau
+mengirim data pembaruan secara otomatis. Data pada `%APPDATA%` tidak dihapus
+oleh proses pembaruan.
+
+## 9. Perubahan kebijakan
 
 Perubahan akan dicantumkan pada versi baru aplikasi atau halaman distribusi.
 Tanggal berlaku akan diperbarui.
 
-## 9. Kontak
+## 10. Kontak
 
-[Email] · [Nomor telepon/WhatsApp, opsional] · [Alamat]
+**anipcode@gmail.com** · **+62 821-3338-581**

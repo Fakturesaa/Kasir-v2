@@ -133,23 +133,33 @@ Aplikasi **belum siap untuk distribusi publik**. Yang masih terbuka:
    untuk paket Pub ter-resolve. Keyboard, screen reader, forced colors, dan zoom
    pada Windows masih memerlukan verifikasi manual.
 5. Distribusi eksternal sebagian sudah disiapkan: skrip paket ZIP + installer
-   Inno Setup, panduan pengguna, serta draf `PRIVACY.md` dan `TERMS_OF_SALE.md`.
-   Yang masih terbuka: identitas legal penjual, code-signing, kanal dukungan,
+   Inno Setup, panduan pengguna, `PRIVACY.md`, dan `TERMS_OF_SALE.md`. Penjual
+   dan kanal dukungan sudah ditetapkan. Yang masih terbuka: **code-signing**,
    review hukum, backup di luar perangkat, dan uji installer di PC bersih.
    Rincian ada di [RELEASE_REQUIREMENTS.md](RELEASE_REQUIREMENTS.md).
 
 Jangan mengklaim aplikasi siap jual atau dipublikasikan sebelum semua hal di atas selesai.
 
+## Penjual, dukungan, dan pembaruan
+
+- Penjual: **Anif Fakturesa Ravael dan Ibnu Abi Zakariya**.
+- Dukungan: **anipcode@gmail.com** · **+62 821-3338-581** (WhatsApp).
+- Pembaruan bersifat **manual**: unduh installer versi baru dari penjual, backup
+  database, lalu jalankan installer. Tidak ada pembaruan otomatis.
+- Kebijakan privasi: [PRIVACY.md](PRIVACY.md). Ketentuan jual: [TERMS_OF_SALE.md](TERMS_OF_SALE.md).
+
 ## Untuk dijual
 
 Minimal yang harus beres sebelum menerima pembayaran:
 
-1. Tetapkan **nama legal penjual** dan isi `AppPublisher` di `installer/kasir_pos.iss`.
+1. ~~Tetapkan nama legal penjual~~ → sudah: Anif Fakturesa Ravael dan Ibnu Abi
+   Zakariya (tercantum di installer, `PRIVACY.md`, dan `TERMS_OF_SALE.md`).
 2. Beli **sertifikat code-signing** dan tandatangani exe, DLL, installer, serta uninstaller.
-3. Finalkan **kebijakan privasi** dan **ketentuan jual** (draf sudah ada, perlu review hukum).
-4. Sediakan **kanal dukungan** dan alamat kontak yang aktif.
+   Tanpa ini, Windows 11 dengan Smart App Control akan memblokir aplikasi.
+3. Mintakan **review hukum** untuk `PRIVACY.md` dan `TERMS_OF_SALE.md`, lalu finalkan.
+4. ~~Sediakan kanal dukungan~~ → sudah: anipcode@gmail.com dan +62 821-3338-581.
 5. Tetapkan solusi **backup di luar perangkat** dan uji restore.
 6. Uji installer serta ZIP di PC Windows bersih (tanpa Flutter/Visual Studio).
 
-Tanpa langkah 1–2, Windows akan menampilkan peringatan penerbit tidak dikenal dan aplikasi rentan
-dianggap antivirus sebagai file berbahaya.
+Tanpa langkah 2, Windows akan menampilkan peringatan penerbit tidak dikenal (SmartScreen)
+atau memblokir aplikasi sepenuhnya (Smart App Control).
