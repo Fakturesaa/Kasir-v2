@@ -12,11 +12,20 @@ B. JIKA MEMAKAI PAKET PORTABEL (ZIP)
 3. JANGAN memindahkan atau menjalankan hanya flutter_pos.exe. Semua DLL dan
    folder data harus tetap berada di folder yang sama.
 
-C. PERINGATAN WINDOWS
-- Build ini belum ditandatangani (unsigned). Jika muncul "Windows protected
-  your PC", klik More info lalu Run anyway.
+C. JIKA WINDOWS MEMBLOKIR APLIKASI
+- Pesan "Windows protected your PC" (SmartScreen): klik More info, lalu
+  Run anyway.
+- Pesan "Smart App Control blocked an app that may be unsafe": Windows 11
+  memblokir aplikasi yang belum ditandatangani dan tidak punya reputasi.
+  Tidak ada tombol "Run anyway". Pilihan:
+  1) Buka Windows Security > App & browser control > Smart App Control
+     settings, pilih Off, jalankan aplikasi, lalu nyalakan kembali.
+     Pada Windows 11 terbaru opsi ini bisa dinyalakan lagi tanpa install
+     ulang Windows.
+  2) Atau gunakan komputer Windows 10 / komputer yang Smart App Control-nya
+     sudah nonaktif.
 - Jika antivirus menghapus sqlite3.dll, tambahkan folder aplikasi ke
-  pengecualian antivirus, lalu ekstrak ulang ZIP.
+  pengecualian antivirus, lalu ekstrak ulang ZIP atau jalankan ulang installer.
 - Jika muncul error VCRUNTIME140.dll, instal Microsoft Visual C++ 2015-2022
   Redistributable (x64).
 
@@ -30,7 +39,19 @@ D. DATA DAN BACKUP
   3. Di komputer baru: Pengaturan > Restore Database.
 - Lakukan backup rutin. Jangan mengandalkan satu perangkat saja.
 
-E. BANTUAN
-- Kontak: [ISI ALAMAT EMAIL / NOMOR DUKUNGAN]
+E. PEMBARUAN (MANUAL)
+- Aplikasi tidak memiliki pembaruan otomatis.
+- Untuk versi baru: unduh installer versi terbaru dari penjual, lalu jalankan
+  installer tersebut. Data di %APPDATA% tidak dihapus.
+- Lakukan Backup Database sebelum memasang versi baru.
+
+F. BANTUAN
+- Email   : anipcode@gmail.com
+- WhatsApp: +62 821-3338-581
+- Jam respons: Senin-Jumat, 16.00-20.00 WIB (target balasan maksimal 1x24 jam
+  pada hari kerja).
 - Sertakan versi aplikasi dan langkah yang menyebabkan masalah.
 - Jangan mengirim file database berisi data pelanggan tanpa enkripsi.
+
+G. PENJUAL
+Anif Fakturesa Ravael dan Ibnu Abi Zakariya

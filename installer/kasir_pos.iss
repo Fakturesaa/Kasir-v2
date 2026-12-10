@@ -10,7 +10,7 @@
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
-#define MyAppPublisher "Kasir V2"
+#define MyAppPublisher "Anif Fakturesa Ravael dan Ibnu Abi Zakariya"
 #define MyAppExeName "flutter_pos.exe"
 #define MyAppId "{{D3B1B7F2-6C1E-4A55-9B0E-2E7F3A9C5D41}"
 
