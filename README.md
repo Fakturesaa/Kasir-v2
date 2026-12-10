@@ -132,11 +132,10 @@ Aplikasi **belum siap untuk distribusi publik secara luas**. Yang masih terbuka:
    (`aca2e54`, `cfca2cd`, `eced473`). Pemeriksaan OSV menghasilkan nol advisori
    untuk paket Pub ter-resolve. Keyboard, screen reader, forced colors, dan zoom
    pada Windows masih memerlukan verifikasi manual.
-5. Distribusi gratis sebagian sudah disiapkan: skrip paket ZIP + installer
-   Inno Setup, panduan pengguna, `PRIVACY.md`, dan `TERMS.md`. Pengembang
-   dan kanal dukungan sudah ditetapkan. Yang masih terbuka: **code-signing**
-   (agar tidak diblokir Smart App Control), review dokumen, backup di luar
-   perangkat, dan uji installer di PC bersih.
+5. Distribusi disiapkan untuk **penjualan pribadi 1 toko**: skrip paket ZIP +
+   installer Inno Setup, `TERMS.md`, `PRIVACY.md`, template kwitansi, dan
+   template serah terima WhatsApp. Code-signing tidak dipakai untuk transaksi
+   ini. Yang masih terbuka: uji installer di PC bersih dan backup off-device.
    Rincian ada di [RELEASE_REQUIREMENTS.md](RELEASE_REQUIREMENTS.md).
 
 Jangan mengklaim aplikasi "bebas peringatan Windows" atau siap dipublikasikan secara luas
@@ -144,27 +143,26 @@ sebelum semua hal di atas selesai.
 
 ## Pengembang, dukungan, dan pembaruan
 
-- Aplikasi **gratis** untuk pribadi maupun usaha/toko komersial (freeware, kode tertutup).
+- Lisensi: **1 perangkat/1 toko, perpetual** (lihat [TERMS.md](TERMS.md)).
 - Pengembang: **Anif Fakturesa Ravael dan Ibnu Abi Zakariya**.
 - Dukungan: **anipcode@gmail.com** · **+62 821-3338-581** (WhatsApp), best effort.
 - Pembaruan bersifat **manual**: unduh installer versi baru dari pengembang, backup
   database, lalu jalankan installer. Tidak ada pembaruan otomatis.
-- Kebijakan privasi: [PRIVACY.md](PRIVACY.md). Ketentuan penggunaan: [TERMS.md](TERMS.md).
+- Kebijakan privasi: [PRIVACY.md](PRIVACY.md). Ketentuan lisensi: [TERMS.md](TERMS.md).
+- Template transaksi: [INVOICE_TEMPLATE.md](INVOICE_TEMPLATE.md); panduan serah
+  terima via WhatsApp: [HANDOVER_WHATSAPP.md](HANDOVER_WHATSAPP.md).
 
-## Sebelum distribusi gratis
-
-Minimal yang sebaiknya beres sebelum dibagikan luas:
+## Sebelum menyerahkan aplikasi
 
 1. ~~Tetapkan nama pengembang~~ → sudah: Anif Fakturesa Ravael dan Ibnu Abi
    Zakariya (tercantum di installer, `PRIVACY.md`, dan `TERMS.md`).
-2. **Code-signing** sangat disarankan. Tanpa ini, Windows 11 dengan Smart App
-   Control akan memblokir aplikasi meskipun gratis.
-3. Mintakan **review** untuk `PRIVACY.md` dan `TERMS.md` (belum wajib untuk
-   penggunaan terbatas, tetapi penting bila dipakai untuk data pelanggan nyata).
+2. Code-signing **tidak wajib** untuk penjualan pribadi; pasang langsung di PC
+   pembeli dan tangani blokir Smart App Control saat itu.
+3. Isi **kwitansi** dan serahkan bersama installer.
 4. ~~Sediakan kanal dukungan~~ → sudah: anipcode@gmail.com dan +62 821-3338-581.
-5. Tetapkan solusi **backup di luar perangkat** dan uji restore.
-6. Uji installer serta ZIP di PC Windows bersih (tanpa Flutter/Visual Studio).
+5. Tunjukkan cara **backup** dan simpan salinan di luar perangkat.
+6. Uji installer di PC pembeli (Windows bersih) sebelum transaksi selesai.
 
-Tanpa langkah 2, Windows akan menampilkan peringatan penerbit tidak dikenal (SmartScreen)
-atau memblokir aplikasi sepenuhnya (Smart App Control). Panduan menonaktifkan Smart App
-Control sementara ada di `installer/BACA-SAYA.txt`.
+Tanpa code-signing, Windows dapat menampilkan peringatan penerbit tidak dikenal
+(SmartScreen) atau memblokir aplikasi (Smart App Control). Panduan penanganannya
+ada di [HANDOVER_WHATSAPP.md](HANDOVER_WHATSAPP.md).

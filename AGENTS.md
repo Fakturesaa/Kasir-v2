@@ -216,49 +216,53 @@ commit baru; item #5 tetap belum selesai karena keputusan eksternal.
    `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`. Artefak build ada di `build/`
    (gitignored).
 
-### Keputusan pemilik — 10 Desember 2026 (diperbarui: gratis)
+### Keputusan pemilik — 10 Desember 2026 (terbaru: jual pribadi 1 toko)
 
-Pemilik menetapkan data distribusi berikut; jangan diubah tanpa instruksi baru.
+Keputusan "gratis/freeware" sebelumnya **digantikan** oleh keputusan berikut.
+Jangan diubah tanpa instruksi baru.
 
-- **Model distribusi**: **gratis (freeware, kode tertutup)** untuk keperluan
-  pribadi maupun usaha/toko komersial. Tidak ada harga, invoice, kode lisensi,
-  atau refund. Boleh dipasang di beberapa perangkat dan dibagikan sebagai
-  installer asli tanpa modifikasi; dilarang menjual atau mendistribusikan versi
-  modifikasi.
-- **Pengembang/penerbit**: Anif Fakturesa Ravael dan Ibnu Abi Zakariya
+- **Model distribusi**: penjualan pribadi ke **1 pembeli/1 toko**, lisensi
+  perpetual untuk 1 perangkat/toko. Bukan freeware publik. Tidak ada license
+  key/aktivasi dan tidak memakai code-signing (tidak ekonomis untuk 1 pembeli).
+- **Penjual/pengembang**: Anif Fakturesa Ravael dan Ibnu Abi Zakariya
   (perorangan, Indonesia). Dipakai di `installer/kasir_pos.iss` (AppPublisher),
-  `installer/BACA-SAYA.txt`, `PRIVACY.md`, `TERMS.md`, dan README.
+  `PRIVACY.md`, `TERMS.md`, `INVOICE_TEMPLATE.md`, dan README.
 - **Dukungan**: `anipcode@gmail.com` dan `+62 821-3338-581` (WhatsApp).
-  Best effort, hari kerja Senin–Jumat 16.00–20.00 WIB; tidak ada jaminan waktu
-  respons karena aplikasi gratis.
+  Best effort, hari kerja Senin–Jumat 16.00–20.00 WIB.
 - **Pembaruan**: manual. Tidak ada update otomatis. Alur: naikkan versi di
-  `pubspec.yaml`, build, buat installer, publikasikan changelog, pengguna
-  menjalankan installer baru; data `%APPDATA%` tidak dihapus. Pengguna diminta
-  backup sebelum update.
+  `pubspec.yaml`, build, buat installer, catat changelog, pembeli menjalankan
+  installer baru; data `%APPDATA%` tidak dihapus. Pembeli diminta backup dulu.
+- **Panduan pengguna**: `installer/BACA-SAYA.txt` **dihapus** dan tidak lagi
+  dipaketkan. Panduan pemasangan diserahkan lewat WhatsApp memakai template
+  `HANDOVER_WHATSAPP.md` (versi lengkap + singkat). Ini keputusan pemilik;
+  jangan menambahkan kembali file panduan ke paket tanpa instruksi.
+- **Transaksi**: isi `INVOICE_TEMPLATE.md` (kwitansi), serahkan installer +
+  kwitansi, pasang langsung di PC pembeli, buat backup pertama.
 - `PRIVACY.md` dan `TERMS.md` sudah diisi (bukan placeholder), tetapi **belum
-  ditinjau penasihat hukum**. `TERMS_OF_SALE.md` diganti nama menjadi
-  `TERMS.md` karena bukan lagi transaksi jual beli.
-- Status belum siap distribusi luas: code-signing belum ada, dokumen belum
-  ditinjau, installer belum diuji di PC bersih.
+  ditinjau penasihat hukum**. `TERMS_OF_SALE.md` sudah diganti menjadi
+  `TERMS.md` sejak perubahan gratis.
+- Status: belum untuk distribusi publik luas; code-signing belum ada, installer
+  belum diuji di PC pembeli.
 
-### Artefak terbaru (build 10 Desember 2026, gratis)
+### Artefak terbaru (build 10 Desember 2026, jual pribadi)
 
 - `build\dist\KasirPOS-1.0.0-win64.zip` — SHA-256
-  `527f383aae1883843db94d9e81a70865d327896955ae87a5c8722900c01d2a5d`
-  (24 entri; memuat `BACA-SAYA.txt`, `PRIVACY.md`, `TERMS.md`).
+  `de90264bd18f42724afab579855c1e4dbbbe9291eea4735ec4607514bea6e795`
+  (23 entri; memuat `PRIVACY.md` dan `TERMS.md`, **tanpa** panduan).
 - `build\installer\KasirPOS-1.0.0-Setup.exe` — SHA-256
-  `bd8154bf722c1a2873ef0dcc5eec57545b91259e9daeea07e074c075688b77b6`
-  (CompanyName = nama pengembang; memasang panduan, privasi, dan ketentuan).
-- Keduanya **unsigned**; Smart App Control di Windows 11 tetap memblokir.
-  Panduan menonaktifkan SAC sementara ada di `installer/BACA-SAYA.txt` bagian C.
+  `8749bb0787bde5bd48526fb0bb519d959739414dfa3804e9f868bec6c90df1b0`
+  (CompanyName = nama pengembang; shortcut Ketentuan & Privasi).
+- Keduanya **unsigned**; Smart App Control di Windows 11 tetap dapat memblokir.
+  Panduan penanganannya ada di `HANDOVER_WHATSAPP.md`.
+- Installer diuji silent install + launch (`title=Kasir POS`) + uninstall.
 
 ### Langkah berikutnya
 
-1. **Code-signing** sangat disarankan sebelum distribusi luas. Tanpa itu,
-   Windows 11 Smart App Control memblokir aplikasi tanpa tombol "Run anyway".
-2. Tinjau `PRIVACY.md`/`TERMS.md` bila aplikasi dipakai untuk data pelanggan
-   nyata dalam skala besar.
-3. Uji installer di PC Windows bersih; catat hasil.
-4. Tentukan backup off-device dan uji restore.
-5. Jangan klaim "bebas peringatan Windows" sampai signing ada.
+1. Uji installer di PC pembeli (Windows bersih) sebelum transaksi selesai.
+2. Isi kwitansi dan serahkan bersama installer; kirim panduan WhatsApp.
+3. Buat backup pertama dan tunjukkan cara backup berikutnya.
+4. Jangan klaim "bebas peringatan Windows" selama artefak belum ditandatangani.
+5. Jika nanti dijual ke banyak orang, tinjau ulang code-signing, dokumen, dan
+   mekanisme update.
+
 

@@ -43,8 +43,8 @@ administrator. Uninstaller tidak menghapus database pengguna di
 
 ## Code-signing (belum tersedia)
 
-Build saat ini gratis dan belum ditandatangani. Untuk distribusi luas
-(disarankan, agar tidak diblokir Smart App Control):
+Build saat ini belum ditandatangani; untuk penjualan pribadi 1 toko, code-signing
+tidak dipakai (pasang langsung di PC pembeli). Untuk distribusi luas:
 
 1. Pilih CA dan jenis sertifikat (OV untuk individu, EV untuk badan usaha).
 2. Simpan private key di token/HSM, jangan di repository.

@@ -1,93 +1,94 @@
-# Ketentuan Penggunaan Kasir POS
+# Ketentuan Lisensi Kasir POS
 
 Berlaku sejak: **10 Desember 2026**
 
-> Catatan: dokumen ini belum ditinjau oleh penasihat hukum. Sesuaikan bila
-> diperlukan, terutama jika aplikasi nanti dipakai untuk data pelanggan dalam
-> skala besar.
+> Catatan: dokumen ini belum ditinjau oleh penasihat hukum. Untuk transaksi
+> pribadi, isi kwitansi bersama dokumen ini sudah memadai; sesuaikan bila
+> penjualan diperluas.
 
-## 1. Pengembang
+## 1. Penjual
 
 **Anif Fakturesa Ravael dan Ibnu Abi Zakariya** (perorangan)
 Indonesia
 **anipcode@gmail.com** · **+62 821-3338-581**
 
-## 2. Produk dan harga
+## 2. Produk
 
 Kasir POS adalah perangkat lunak kasir desktop untuk Windows yang dipasang dan
-dijalankan secara lokal. Aplikasi ini **gratis (Rp 0)**. Tidak ada pembelian,
-langganan, kode lisensi, atau biaya tersembunyi.
+dijalankan secara lokal. Spesifikasi dan versi yang berlaku adalah yang
+tercantum pada kwitansi pembelian.
 
-Karena gratis, tidak ada kebijakan pengembalian dana.
+## 3. Lisensi
 
-## 3. Lisensi penggunaan
+Dengan membayar harga pada kwitansi, penjual memberikan lisensi **perpetual
+(tidak berbatas waktu), tidak eksklusif, dan tidak dapat dipindahtangankan**
+untuk menggunakan Kasir POS pada **1 (satu) perangkat atau 1 (satu) toko** yang
+tercantum pada kwitansi.
 
-Kamu boleh:
+Pembeli boleh membuat salinan cadangan (backup) installer dan database untuk
+keperluan pemulihan. Pembeli tidak boleh menjual ulang, menyewakan,
+mendistribusikan ulang, atau membongkar aplikasi kecuali diizinkan hukum yang
+berlaku. Kode sumber tidak diserahkan dan tidak dibuka.
 
-- memasang dan menggunakan Kasir POS **secara gratis**, untuk keperluan pribadi
-  maupun **usaha/toko komersial**;
-- memasangnya di lebih dari satu perangkat yang kamu gunakan;
-- membagikan **installer asli yang tidak dimodifikasi** kepada orang lain,
-  beserta panduan ini.
+## 4. Harga, pembayaran, dan penyerahan
 
-Kamu tidak boleh:
+- Harga: sesuai kwitansi.
+- Tidak ada biaya berlangganan atau biaya tersembunyi.
+- Penyerahan: installer dan panduan pemasangan diserahkan setelah pembayaran
+  dikonfirmasi.
+- Bukti pembelian: kwitansi dari penjual.
 
-- menjual Kasir POS atau mengemasnya sebagai produk berbayar;
-- mendistribusikan versi yang sudah dimodifikasi seolah-olah versi resmi;
-- menghapus atau mengubah notifikasi hak cipta;
-- membongkar aplikasi (reverse engineering) kecuali diizinkan hukum yang
-  berlaku.
+## 5. Pembaruan
 
-Kode sumber tidak dibuka (freeware, bukan open source).
+Pembaruan dilakukan **secara manual**. Penjual dapat menyediakan versi baru,
+dan pembeli memasangnya sendiri dengan menjalankan installer versi terbaru.
+Aplikasi tidak memiliki pembaruan otomatis dan tidak memeriksa versi baru.
+Penjual tidak menjamin jadwal pembaruan tertentu.
 
-## 4. Pembaruan
+**Lakukan backup sebelum memasang versi baru.** Data pengguna disimpan di
+`%APPDATA%` dan tidak dihapus oleh installer.
 
-Pembaruan dilakukan **secara manual**. Pengembang dapat menyediakan versi baru
-melalui kanal distribusi resmi, dan pengguna memasangnya sendiri dengan
-menjalankan installer versi terbaru. Aplikasi tidak memiliki pembaruan otomatis
-dan tidak memeriksa versi baru.
-
-Pengembang tidak menjamin jadwal pembaruan tertentu. Pembaruan, bila ada, dapat
-mengubah fitur dan tetap tunduk pada ketentuan ini. **Lakukan backup sebelum
-memasang versi baru**; data pengguna disimpan di `%APPDATA%` dan tidak dihapus
-oleh installer.
-
-## 5. Dukungan
+## 6. Dukungan
 
 Kanal dukungan: **anipcode@gmail.com** dan **+62 821-3338-581** (WhatsApp).
-Dukungan diberikan secara **sukarela (best effort)**, biasanya pada hari kerja
-Senin–Jumat, 16.00–20.00 WIB. Tidak ada jaminan waktu respons karena aplikasi
-diberikan gratis.
+Dukungan diberikan secara **best effort** pada hari kerja, umumnya
+Senin–Jumat, 16.00–20.00 WIB.
 
 Dukungan tidak mencakup kerusakan perangkat, masalah jaringan pengguna,
-perubahan sistem operasi, atau modifikasi pihak ketiga. Agar aman, jangan
-mengirim file database berisi data pelanggan tanpa enkripsi.
+perubahan sistem operasi, atau modifikasi pihak ketiga.
 
-## 6. Data dan backup
+## 7. Pengembalian dana
 
-Aplikasi menyimpan data secara lokal. **Pengguna bertanggung jawab membuat
-backup rutin** dan mengamankan file backup. Pengembang tidak dapat memulihkan
-data yang tidak dibackup. Lihat `PRIVACY.md`.
+Pengembalian dana dapat diajukan dalam **7 (tujuh) hari** setelah pembelian
+dengan bukti kwitansi, bila aplikasi tidak dapat dijalankan pada perangkat yang
+memenuhi kebutuhan sistem dan penjual tidak dapat memperbaikinya dalam waktu
+yang wajar. Hak konsumen yang diwajibkan hukum tetap berlaku.
 
-## 7. Jaminan dan batasan tanggung jawab
+## 8. Data dan backup
 
-Aplikasi disediakan **"sebagaimana adanya"** dan gratis. Sejauh diizinkan
-hukum, pengembang tidak menjamin aplikasi bebas dari gangguan atau cocok untuk
-semua kebutuhan. Pengembang tidak bertanggung jawab atas kehilangan data,
-kehilangan keuntungan, atau kerusakan tidak langsung. Batasan ini tidak
-menghapus hak yang tidak dapat dikecualikan menurut hukum yang berlaku.
+Aplikasi menyimpan data secara lokal. **Pembeli bertanggung jawab membuat
+backup rutin** dan mengamankan file backup. Penjual tidak dapat memulihkan data
+yang tidak dibackup. Lihat `PRIVACY.md`.
 
-## 8. Penghentian
+## 9. Jaminan dan batasan tanggung jawab
 
-Lisensi ini dapat dihentikan bila pengguna melanggar ketentuan. Setelah
-penghentian, pengguna harus berhenti menggunakan dan menghapus salinan aplikasi.
+Aplikasi disediakan **"sebagaimana adanya"**. Sejauh diizinkan hukum, penjual
+tidak menjamin aplikasi bebas dari gangguan atau cocok untuk semua kebutuhan.
+Penjual tidak bertanggung jawab atas kehilangan data, kehilangan keuntungan,
+atau kerusakan tidak langsung. Batasan ini tidak menghapus hak konsumen yang
+tidak dapat dikecualikan menurut hukum.
 
-## 9. Hukum yang berlaku
+## 10. Penghentian
+
+Lisensi dapat dihentikan bila pembeli melanggar ketentuan ini. Setelah
+penghentian, pembeli harus berhenti menggunakan dan menghapus salinan aplikasi.
+
+## 11. Hukum yang berlaku
 
 Ketentuan ini diatur oleh hukum **Indonesia**. Sengketa diselesaikan terlebih
 dahulu secara musyawarah; bila tidak tercapai, diselesaikan sesuai ketentuan
 hukum yang berlaku di Indonesia.
 
-## 10. Kontak
+## 12. Kontak
 
 **anipcode@gmail.com** · **+62 821-3338-581**

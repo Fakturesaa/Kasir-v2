@@ -16,7 +16,7 @@ Alamat lengkap dapat diminta melalui kontak tersebut.
 
 ## 2. Ringkasan
 
-Kasir POS adalah aplikasi kasir desktop **gratis** yang berjalan **secara lokal
+Kasir POS adalah aplikasi kasir desktop yang berjalan **secara lokal
 di komputer pengguna**. Aplikasi tidak memiliki server, tidak mengirim data ke
 internet, dan tidak memiliki telemetri atau iklan.
 
