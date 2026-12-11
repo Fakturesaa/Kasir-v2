@@ -3899,7 +3899,7 @@ class $StoreSettingsTable extends StoreSettings
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultValue: const Constant('JTE Mart'),
+    defaultValue: const Constant('Toko Saya'),
   );
   static const VerificationMeta _addressMeta = const VerificationMeta(
     'address',
@@ -7290,6 +7290,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SupplierCreditApplicationsTable supplierCreditApplications =
       $SupplierCreditApplicationsTable(this);
   late final $ExpensesTable expenses = $ExpensesTable(this);
+  late final Index transactionsCreatedAtIdx = Index(
+    'transactions_created_at_idx',
+    'CREATE INDEX transactions_created_at_idx ON transactions (created_at)',
+  );
+  late final Index transactionItemsTransactionIdIdx = Index(
+    'transaction_items_transaction_id_idx',
+    'CREATE INDEX transaction_items_transaction_id_idx ON transaction_items (transaction_id)',
+  );
+  late final Index purchasesCreatedAtIdx = Index(
+    'purchases_created_at_idx',
+    'CREATE INDEX purchases_created_at_idx ON purchases (created_at)',
+  );
+  late final Index expensesCreatedAtIdx = Index(
+    'expenses_created_at_idx',
+    'CREATE INDEX expenses_created_at_idx ON expenses (created_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7310,6 +7326,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     supplierCredits,
     supplierCreditApplications,
     expenses,
+    transactionsCreatedAtIdx,
+    transactionItemsTransactionIdIdx,
+    purchasesCreatedAtIdx,
+    expensesCreatedAtIdx,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([

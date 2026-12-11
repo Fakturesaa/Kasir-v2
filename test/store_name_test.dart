@@ -23,7 +23,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('JTE Mart'), findsOneWidget);
+    expect(find.text('Toko Saya'), findsOneWidget);
 
     await (database.update(database.storeSettings)
           ..where((setting) => setting.id.equals(1)))
@@ -32,6 +32,7 @@ void main() {
 
     expect(find.text('Toko Makmur'), findsOneWidget);
     expect(find.text('JTE Mart'), findsNothing);
+    expect(find.text('Toko Saya'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

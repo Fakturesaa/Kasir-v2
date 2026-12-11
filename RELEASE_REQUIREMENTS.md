@@ -1,25 +1,37 @@
 # Persyaratan Distribusi Windows
 
-Status: **belum siap untuk distribusi publik**. Build dan ZIP CI saat ini hanya
-untuk review; bukan installer atau kanal update yang didukung.
+Status: **penjualan pribadi 1 toko (lisensi perpetual), belum untuk distribusi
+publik luas**. ZIP dan installer sudah bisa dibuat; nama penjual, kanal
+dukungan, ketentuan lisensi, dan kwitansi sudah disiapkan. Code-signing tidak
+dipakai untuk transaksi ini; installer belum diuji di PC bersih.
 
 | Area | Kondisi saat ini | Yang harus diputuskan atau dibuktikan | Keputusan saat ini |
 |---|---|---|---|
-| Identitas penerbit | Metadata Windows menampilkan `Kasir V2`; nama legal penerbit belum diverifikasi. | Tetapkan nama legal dan negara penerbit yang akan ditampilkan pada sertifikat, installer, dan materi produk. | Belum diputuskan |
-| Code-signing | Build belum ditandatangani; README menyebut peringatan SmartScreen mungkin muncul. | Pilih penerbit/CA dan jenis sertifikat, amankan private key di luar repository, lalu verifikasi signature dan timestamp pada artefak rilis. | Belum diputuskan |
-| Installer dan update | CI menghasilkan ZIP portabel dengan retensi artefak 14 hari. Tidak ada installer atau mekanisme update yang terkonfigurasi. | Pilih kanal distribusi dan installer. Jika update otomatis didukung, tetapkan sumber rilis, verifikasi signature, kebijakan versi, dan prosedur rollback. | Belum diputuskan |
-| Privasi dan ketentuan jual | Data aplikasi disimpan pada SQLite lokal; tidak ditemukan integrasi jaringan/telemetri pada kode aplikasi. Data toko dapat memuat informasi pelanggan. | Tentukan yurisdiksi dan pihak pengendali data; siapkan kebijakan privasi dan ketentuan jual yang ditinjau secara hukum, termasuk tujuan, retensi, ekspor/penghapusan, dan penanganan backup. | Belum diputuskan |
-| Dukungan pengguna | Belum ada kanal atau cakupan dukungan yang dipublikasikan. | Tetapkan alamat kontak, pemilik dukungan, jam/cakupan respons, serta cara menerima laporan tanpa meminta pengguna mengirim database yang berisi data pribadi secara tidak aman. | Belum diputuskan |
-| Backup di luar perangkat | Backup SQLite dapat dibuat dan dipulihkan secara manual; tidak ada enkripsi backup atau tujuan penyimpanan di luar perangkat yang dikonfigurasi. | Pilih media/provider, enkripsi dan pengelolaan kunci, frekuensi, retensi, penanggung jawab, serta uji pemulihan berkala. | Belum diputuskan |
+| Model distribusi | Penjualan pribadi ke 1 pembeli/toko. Lisensi perpetual 1 perangkat/toko. Bukan freeware publik. | Tidak ada. | **Ditetapkan** |
+| Identitas penjual | Anif Fakturesa Ravael dan Ibnu Abi Zakariya (perorangan, Indonesia), tercantum di installer, `PRIVACY.md`, `TERMS.md`, dan kwitansi. | Tidak ada. | **Ditetapkan** |
+| Code-signing | Build, ZIP, dan installer belum ditandatangani; Windows 11 Smart App Control dapat memblokir, SmartScreen memperingatkan penerbit tidak dikenal. | Pasang langsung di PC pembeli dan tangani blokir saat itu, atau beli sertifikat bila distribusi diperluas. | **Tidak dipakai** untuk transaksi ini |
+| Installer dan update | `tool/package_windows.ps1` membuat ZIP portabel yang divalidasi lengkap; `installer/kasir_pos.iss` membuat installer Inno Setup per-user. Pembaruan **manual**. | Uji installer di PC pembeli (Windows bersih). Setiap rilis: naikkan versi, buat installer, catat changelog, ingatkan backup. | **Manual — ditetapkan** |
+| Privasi dan ketentuan | `PRIVACY.md` dan `TERMS.md` sudah diisi: penjual, kontak, yurisdiksi Indonesia, lisensi 1 toko, refund 7 hari, pembaruan manual. Data disimpan lokal; tidak ada telemetri/jaringan. | Tidak ada review formal; sesuaikan bila model berubah. | **Terisi** |
+| Dukungan | Kanal: anipcode@gmail.com dan +62 821-3338-581 (WhatsApp). Best effort, hari kerja 16.00–20.00 WIB. | Tidak ada. | **Ditetapkan** |
+| Panduan pengguna | Tidak dipaketkan. Panduan pemasangan dikirim via WhatsApp memakai `HANDOVER_WHATSAPP.md`. | Simpan/pin pesan agar pembeli bisa membuka lagi. | **Ditetapkan** |
+| Backup di luar perangkat | Backup SQLite manual bisa dibuat/dipulihkan; belum ada enkripsi backup atau tujuan off-device. | Pembeli menyimpan salinan backup di Drive/flashdisk; penjual mengingatkan saat serah terima. | **Tanggung jawab pembeli** |
 
-Item yang memerlukan identitas legal, pembelian sertifikat, kebijakan bisnis,
-atau penyedia eksternal tidak dapat dituntaskan dari perubahan kode saja.
-Catat keputusan dan bukti verifikasinya di sini sebelum distribusi publik.
+## Kemajuan 10 Desember 2026
 
-## Gate publikasi
+- Model distribusi: **jual pribadi 1 toko**, bukan freeware publik.
+  `TERMS.md` memuat lisensi perpetual 1 perangkat/toko, refund 7 hari, dan
+  dukungan best effort. `INVOICE_TEMPLATE.md` disiapkan untuk kwitansi.
+- `BACA-SAYA.txt` dihapus dari paket; panduan pemasangan diserahkan melalui
+  WhatsApp menggunakan `HANDOVER_WHATSAPP.md` (template lengkap + singkat).
+- Paket tetap menyertakan `PRIVACY.md` dan `TERMS.md`, plus shortcut-nya.
+- Pencegahan error `sqlite3_initialize`: aplikasi memeriksa kelengkapan bundle
+  sebelum membuka database dan menampilkan instruksi bila file hilang.
+- Sisa: uji installer di PC pembeli, pastikan backup pertama dibuat, dan
+  simpan salinan installer + kwitansi.
 
-- Jangan memublikasikan artefak yang belum ditandatangani sebagai rilis publik.
-- Jangan mengiklankan update otomatis, backup off-device, atau dukungan sebelum
-  mekanisme dan pemiliknya ditetapkan serta diuji.
-- Tinjau isi kebijakan privasi dan ketentuan jual sesuai yurisdiksi sebelum
-  menerima data pelanggan melalui penggunaan publik.
+## Gate penyerahan
+
+- Pastikan aplikasi terbuka di PC pembeli sebelum transaksi dinyatakan selesai.
+- Jangan mengklaim "bebas peringatan Windows" selama artefak belum ditandatangani.
+- Jangan menjanjikan update otomatis, backup off-device, atau SLA dukungan.
+- Berikan kwitansi dan minta pembeli menyimpan pesan panduan WhatsApp.

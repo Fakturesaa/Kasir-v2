@@ -2,6 +2,10 @@
 
 Dokumen ini adalah handoff progres untuk AI/kontributor berikutnya. Target tahap pertama yang disepakati adalah aplikasi Flutter POS untuk Windows desktop. Jangan menyatakan aplikasi siap dijual atau dipublikasikan sebelum pekerjaan tertunda dan kebutuhan eksternal di bawah dituntaskan.
 
+## Aturan handoff (wajib)
+
+Jika sesi mendekati batas konteks, waktu, atau kuota: **sebelum berhenti, tulis progres ke `AGENTS.md`**. Catat apa yang sudah selesai, file yang berubah, perintah verifikasi yang sudah/belum dijalankan, commit yang dibuat, dan langkah berikutnya. Jangan meninggalkan sesi tanpa catatan, agar AI berikutnya tidak mengulang pekerjaan atau merusak perubahan yang ada.
+
 ## Status Git
 
 - Kerjakan perubahan audit pada branch `fix/release-audit`, yang melacak `origin/fix/release-audit`.
@@ -135,4 +139,170 @@ sudah ada di branch:
 Jangan menyatakan aplikasi siap rilis. Pertahankan perubahan/untracked yang sudah
 ada; khususnya jangan menyentuh `skills/`, `_demo_build/`, `_dist/`, atau
 `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`.
+
+
+## Update progres — 10 Desember 2026 (paket distribusi + preflight)
+
+Status: aplikasi kini bisa dipaketkan sebagai ZIP portabel yang divalidasi dan
+installer Inno Setup per-user. Error `sqlite3_initialize` di komputer lain
+ditangani dengan layar peringatan yang jelas. Branch `fix/release-audit` memiliki
+commit baru; item #5 tetap belum selesai karena keputusan eksternal.
+
+### Yang selesai di sesi ini
+
+- `feat: use neutral default store name for new databases` (`dd031f5`):
+  default nama toko baru `Toko Saya` (bukan `JTE Mart`) di skema, fallback UI,
+  dan test. Nama toko yang sudah tersimpan tidak diubah.
+- `feat: detect incomplete Windows bundles before opening the database`
+  (`f575eb6`): `lib/core/utils/installation_check.dart` memeriksa
+  `flutter_pos.exe`, `flutter_windows.dll`, `sqlite3.dll`, `native_assets.json`,
+  `data/app.so`, `data/icudtl.dat`, serta entri sqlite3 pada
+  `data/flutter_assets/NativeAssetsManifest.json`. Jika kurang, aplikasi
+  menampilkan `InstallationErrorApp` ("Instalasi Kasir POS tidak lengkap") dengan
+  daftar file hilang, folder aplikasi, tombol buka folder, dan tombol keluar.
+  Pemeriksaan hanya aktif di release Windows, sehingga `flutter run`/`flutter test`
+  tidak terpengaruh. Judul jendela menjadi `Kasir POS`.
+- `build: add validated Windows ZIP packaging and Inno Setup installer`
+  (`b26fe0e`): `tool/package_windows.ps1` membuat
+  `build\dist\KasirPOS-<versi>-win64.zip` + `.sha256.txt`, menolak paket tidak
+  lengkap, dan menolak file tak dikenal. `installer/kasir_pos.iss` memasang
+  per-user ke `%LOCALAPPDATA%\Programs\Kasir POS` tanpa admin;
+  `installer/BACA-SAYA.txt` ikut dipaketkan.
+- Perbaikan paket: folder `build\windows\...\Release` ternyata tercemar
+  `data\skills`, `.agents`, `.claude`, `store-dashboard`, dan `skills-lock.json`
+  dari pekerjaan lain. Skrip lama menyalin seluruh `data`, sehingga ZIP dan
+  installer memuat `data\skills\frontend-design`. Sekarang skrip hanya menyalin
+  `data\app.so`, `data\icudtl.dat`, dan `data\flutter_assets`, dan installer
+  memakai daftar file eksplisit. ZIP akhir bersih (22 entri) dan installer tidak
+  memuat file tersebut. **Jangan** menambahkan kembali penyalinan `data\*`.
+- Inno Setup: `Indonesian.isl` tidak tersedia di Inno Setup 6.7.3, jadi wizard
+  memakai bahasa Inggris; catatan ada di `installer/kasir_pos.iss`.
+
+### Verifikasi yang sudah dijalankan
+
+- `dart format --output=none --set-exit-if-changed lib test` → bersih.
+- `flutter analyze` → No issues found.
+- `flutter test` → 69 test lulus.
+- `flutter build windows --release` → sukses.
+- `powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1 -SkipBuild -Installer`
+  → ZIP + installer sukses; SHA-256 tercatat di file `.sha256.txt`.
+- ZIP diekstrak ke folder kosong dan dijalankan: judul `Kasir POS`, katalog tampil.
+- Installer diuji silent install (`/VERYSILENT /DIR=...`): layout benar, aplikasi
+  berjalan, uninstaller menghapus file aplikasi dan tidak menghapus database
+  pengguna di `%APPDATA%`.
+- Uji regresi preflight: `sqlite3.dll` dihapus dari folder instalasi → layar
+  "Instalasi Kasir POS tidak lengkap" tampil dan menyebut `sqlite3.dll`; tidak ada
+  lagi error FFI mentah.
+- Belum diuji: PC Windows bersih tanpa Flutter/Visual Studio, SmartScreen pada
+  file dari internet, dan penandatanganan.
+
+### Dokumen dan status #5
+
+- Draf `PRIVACY.md` dan `TERMS_OF_SALE.md` ditambahkan (status: draf, belum
+  ditinjau hukum). `RELEASE_REQUIREMENTS.md` dan `README.md` diperbarui.
+- Masih terbuka dan butuh keputusan pemilik: nama legal penerbit, sertifikat
+  code-signing (OV/EV) dan penyimpanan private key, kanal distribusi/update,
+  finalisasi legal + yurisdiksi, kanal dukungan, backup di luar perangkat, serta
+  uji installer di PC bersih. Jangan menyatakan siap jual sebelum itu selesai.
+
+### Langkah berikutnya
+
+1. Uji ZIP/installer di PC Windows bersih dan catat hasilnya.
+2. Putuskan identitas penerbit + sertifikat; aktifkan `SignTool` di
+   `installer/kasir_pos.iss` dan tandatangani exe, DLL, installer, uninstaller.
+3. Finalkan `PRIVACY.md`/`TERMS_OF_SALE.md`, isi kontak dukungan, dan tetapkan
+   backup off-device.
+4. Jangan sentuh/commit `skills/`, `_demo_build/`, `_dist/`,
+   `MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`. Artefak build ada di `build/`
+   (gitignored).
+
+### Keputusan pemilik — 10 Desember 2026 (terbaru: jual pribadi 1 toko)
+
+Keputusan "gratis/freeware" sebelumnya **digantikan** oleh keputusan berikut.
+Jangan diubah tanpa instruksi baru.
+
+- **Model distribusi**: penjualan pribadi ke **1 pembeli/1 toko**, lisensi
+  perpetual untuk 1 perangkat/toko. Bukan freeware publik. Tidak ada license
+  key/aktivasi dan tidak memakai code-signing (tidak ekonomis untuk 1 pembeli).
+- **Penjual/pengembang**: Anif Fakturesa Ravael dan Ibnu Abi Zakariya
+  (perorangan, Indonesia). Dipakai di `installer/kasir_pos.iss` (AppPublisher),
+  `PRIVACY.md`, `TERMS.md`, `INVOICE_TEMPLATE.md`, dan README.
+- **Dukungan**: `anipcode@gmail.com` dan `+62 821-3338-581` (WhatsApp).
+  Best effort, hari kerja Senin–Jumat 16.00–20.00 WIB.
+- **Pembaruan**: manual. Tidak ada update otomatis. Alur: naikkan versi di
+  `pubspec.yaml`, build, buat installer, catat changelog, pembeli menjalankan
+  installer baru; data `%APPDATA%` tidak dihapus. Pembeli diminta backup dulu.
+- **Panduan pengguna**: `installer/BACA-SAYA.txt` **dihapus** dan tidak lagi
+  dipaketkan. Panduan pemasangan diserahkan lewat WhatsApp memakai template
+  `HANDOVER_WHATSAPP.md` (versi lengkap + singkat). Ini keputusan pemilik;
+  jangan menambahkan kembali file panduan ke paket tanpa instruksi.
+- **Transaksi**: isi `INVOICE_TEMPLATE.md` (kwitansi), serahkan installer +
+  kwitansi, pasang langsung di PC pembeli, buat backup pertama.
+- `PRIVACY.md` dan `TERMS.md` sudah diisi (bukan placeholder), tetapi **belum
+  ditinjau penasihat hukum**. `TERMS_OF_SALE.md` sudah diganti menjadi
+  `TERMS.md` sejak perubahan gratis.
+- Status: belum untuk distribusi publik luas; code-signing belum ada, installer
+  belum diuji di PC pembeli.
+
+### Artefak terbaru (build 10 Desember 2026, jual pribadi)
+
+- `build\dist\KasirPOS-1.0.0-win64.zip` — SHA-256
+  `de90264bd18f42724afab579855c1e4dbbbe9291eea4735ec4607514bea6e795`
+  (23 entri; memuat `PRIVACY.md` dan `TERMS.md`, **tanpa** panduan).
+- `build\installer\KasirPOS-1.0.0-Setup.exe` — SHA-256
+  `8749bb0787bde5bd48526fb0bb519d959739414dfa3804e9f868bec6c90df1b0`
+  (CompanyName = nama pengembang; shortcut Ketentuan & Privasi).
+- Keduanya **unsigned**; Smart App Control di Windows 11 tetap dapat memblokir.
+  Panduan penanganannya ada di `HANDOVER_WHATSAPP.md`.
+- Installer diuji silent install + launch (`title=Kasir POS`) + uninstall.
+
+### Langkah berikutnya
+
+1. Uji installer di PC pembeli (Windows bersih) sebelum transaksi selesai.
+2. Isi kwitansi dan serahkan bersama installer; kirim panduan WhatsApp.
+3. Buat backup pertama dan tunjukkan cara backup berikutnya.
+4. Jangan klaim "bebas peringatan Windows" selama artefak belum ditandatangani.
+5. Jika nanti dijual ke banyak orang, tinjau ulang code-signing, dokumen, dan
+   mekanisme update.
+
+## Update optimasi performa dan kenyamanan — 10 Desember 2026
+
+Status: optimasi kode selesai dan terverifikasi; perubahan **belum di-commit**.
+Tetap di branch `fix/release-audit`; jangan menyentuh file/folder untracked yang
+sudah dilindungi (`skills/`, `_demo_build/`, `_dist/`, dan
+`MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`).
+
+### Perubahan
+
+- Schema 15 menambahkan indeks tanggal transaksi, pembelian, pengeluaran, serta
+  indeks foreign key item transaksi. Migrasi versi lama membuat indeks dengan
+  `IF NOT EXISTS`; generated Drift schema diperbarui.
+- Dashboard hanya memantau transaksi dalam jangkauan grafik (maksimal 12 bulan),
+  item transaksi untuk penjualan hari ini, dan pengeluaran bulan ini; nilai dan
+  cakupan periode angka tidak diubah.
+- Kasir memakai debounce 140 ms untuk ketikan pencarian (input scanner tetap
+  langsung diproses), menyimpan formatter Rupiah untuk dipakai ulang, dan
+  memakai lookup produk berbasis ID untuk hitung/tampilan keranjang.
+- Tes migrasi memeriksa semua indeks performa dibuat saat upgrade.
+
+### Verifikasi sesi ini
+
+- `dart format --output=none --set-exit-if-changed lib test` → bersih.
+- `flutter analyze` → No issues found.
+- `flutter test` → 69 tes lulus.
+- `flutter build windows --release` → sukses; artefak ada di
+  `build\windows\x64\runner\Release\flutter_pos.exe`.
+- `git diff --check` → bersih.
+- Belum ada benchmark FPS/memori pada PC kasir atau dataset historis besar;
+  skor performa akhir harus diperlakukan sebagai penilaian kode/verifikasi,
+  bukan hasil pengukuran hardware.
+- File perubahan kode: `lib/core/database/app_database.dart`,
+  `lib/core/database/app_database.g.dart`,
+  `lib/features/dashboard/presentation/admin_dashboard.dart`,
+  `lib/features/pos/presentation/pos_screen.dart`,
+  `test/database_reset_migration_test.dart`, dan `AGENTS.md`.
+
+Belum ada commit. Jangan mengklaim aplikasi siap rilis; verifikasi distribusi dan
+uji aksesibilitas manual Windows yang tertulis di atas masih berlaku.
+
 

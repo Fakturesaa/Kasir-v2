@@ -17,7 +17,7 @@ class StoreNameText extends ConsumerWidget {
         .when(
           data: (name) => name,
           error: (_, _) => 'Nama toko gagal dimuat',
-          loading: () => 'JTE Mart',
+          loading: () => 'Toko Saya',
         );
     return Text(
       storeName,

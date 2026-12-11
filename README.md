@@ -48,28 +48,36 @@ flutter test
 Semua perintah di atas juga dijalankan otomatis oleh CI (`.github/workflows/windows-ci.yml`) pada
 setiap push ke `main`/`fix/release-audit` dan pada pull request.
 
-## Build release dan paket portabel
+## Build release, paket portabel, dan installer
 
 ```powershell
-flutter build windows --release
+# Build release + ZIP portabel yang divalidasi lengkap
+powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1
+
+# Build + ZIP + installer (butuh Inno Setup 6.3+)
+powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1 -Installer
 ```
 
-Hasil build ada di `build\windows\x64\runner\Release\`. Untuk membuat paket portabel, **salin
-seluruh isi folder tersebut** (bukan hanya `flutter_pos.exe`), lalu kompres:
+Hasil:
 
-```powershell
-$target = "dist\flutter_pos-win64"
-New-Item -ItemType Directory -Force -Path $target | Out-Null
-Copy-Item -Path "build\windows\x64\runner\Release\*" -Destination $target -Recurse -Force
-Compress-Archive -Path $target -DestinationPath "dist\flutter_pos-win64.zip" -CompressionLevel Optimal
-```
+- `build\dist\KasirPOS-<versi>-win64.zip` dan `.sha256.txt`
+- `build\installer\KasirPOS-<versi>-Setup.exe` dan `.sha256.txt` (dengan `-Installer`)
 
-Catatan untuk pengguna paket portabel:
+Skrip menolak membuat paket bila `sqlite3.dll`, `native_assets.json`, folder `data\`, atau entri
+`sqlite3` di `NativeAssetsManifest.json` tidak ada. Ini mencegah paket setengah jadi. Detail
+installer dan code-signing ada di [installer/README.md](installer/README.md).
 
-- Ekstrak ke satu folder (misalnya `D:\KasirPos`) lalu jalankan `flutter_pos.exe`. DLL dan folder
-  `data\` harus tetap satu folder dengan file `.exe`.
+Catatan untuk pengguna:
+
+- Ekstrak **seluruh** isi ZIP ke satu folder (misalnya `D:\KasirPos`), lalu jalankan
+  `flutter_pos.exe` dari folder itu. Jangan memindahkan hanya file `.exe`; DLL dan folder `data\`
+  harus tetap satu folder.
+- Bila folder tidak lengkap, aplikasi sekarang menampilkan layar **"Instalasi Kasir POS tidak
+  lengkap"** beserta daftar file yang hilang, bukan error teknis `sqlite3_initialize`.
 - Build belum ditandatangani (unsigned), jadi Windows SmartScreen bisa menampilkan
   "Windows protected your PC" → **More info → Run anyway**.
+- Bila antivirus menghapus `sqlite3.dll`, tambahkan folder aplikasi ke pengecualian lalu ekstrak
+  ulang.
 - Bila muncul error `VCRUNTIME140.dll` tidak ditemukan, instal **Microsoft Visual C++ 2015–2022
   Redistributable (x64)**.
 
@@ -83,10 +91,20 @@ Database disimpan di folder aplikasi pengguna (bukan di folder hasil build):
 
 Build lama (sebelum metadata produk diperbarui) memakai folder `%APPDATA%\com.example\flutter_pos`.
 Saat aplikasi versi baru pertama kali dijalankan, database lama di folder tersebut **disalin
-otomatis** ke lokasi baru bila database baru belum ada.
+otomatis** ke lokasi baru bila database baru belum ada. Penyalinan ini hanya terjadi di komputer
+yang sama.
 
-Gunakan menu **Pengaturan → Backup/Restore** untuk memindahkan data antarkomputer. Jangan menyalin
-folder build untuk memindahkan data toko.
+**Pindah data ke komputer lain:**
+
+1. Di komputer lama: **Pengaturan → Backup Database**. File backup ada di
+   `Documents\kasir_backup.sqlite`.
+2. Salin file tersebut ke folder `Documents` komputer baru.
+3. Di komputer baru: **Pengaturan → Restore Database**. Aplikasi menutup diri setelah restore.
+4. Alternatif manual: tutup aplikasi, lalu salin `kasir_local.sqlite` (beserta `-wal`/`-shm` bila
+   ada) ke `%APPDATA%\Kasir V2\Kasir POS\`.
+
+Jangan menyalin folder build untuk memindahkan data toko. Backup tidak dienkripsi oleh aplikasi;
+simpan di media yang aman.
 
 ## Struktur proyek
 
@@ -102,7 +120,7 @@ windows/          runner Windows (metadata produk ada di runner/Runner.rc)
 
 ## Status rilis
 
-Aplikasi **belum siap untuk distribusi publik**. Yang masih terbuka:
+Aplikasi **belum siap untuk distribusi publik secara luas**. Yang masih terbuka:
 
 1. Pagination/filter SQL untuk riwayat penjualan, pengeluaran, pembelian, dan laporan sudah
    dipush ke `fix/release-audit` (`26559c1`).
@@ -110,11 +128,41 @@ Aplikasi **belum siap untuk distribusi publik**. Yang masih terbuka:
    (`5bb5865`).
 3. Lockout admin persisten (schema 14) sudah dipush (`54ba126`); menutup dialog atau memulai
    ulang aplikasi tidak mereset penghitung percobaan gagal.
-4. Audit advisori dependensi, keamanan, dan aksesibilitas masih berlangsung. Pemeriksaan OSV
-   menghasilkan nol advisori untuk 120 paket Pub ter-resolve. Work factor PBKDF2 saat ini 310.000
-   (kompromi terukur, di bawah 600.000 yang disebut rekomendasi OWASP dalam kode); keyboard dan
-   screen reader Windows masih memerlukan verifikasi manual.
-5. Persyaratan distribusi eksternal masih terbuka. Rincian status dan keputusan yang diperlukan
-   ada di [RELEASE_REQUIREMENTS.md](RELEASE_REQUIREMENTS.md).
+4. Audit advisori dependensi, keamanan, dan aksesibilitas sudah dikerjakan
+   (`aca2e54`, `cfca2cd`, `eced473`). Pemeriksaan OSV menghasilkan nol advisori
+   untuk paket Pub ter-resolve. Keyboard, screen reader, forced colors, dan zoom
+   pada Windows masih memerlukan verifikasi manual.
+5. Distribusi disiapkan untuk **penjualan pribadi 1 toko**: skrip paket ZIP +
+   installer Inno Setup, `TERMS.md`, `PRIVACY.md`, template kwitansi, dan
+   template serah terima WhatsApp. Code-signing tidak dipakai untuk transaksi
+   ini. Yang masih terbuka: uji installer di PC bersih dan backup off-device.
+   Rincian ada di [RELEASE_REQUIREMENTS.md](RELEASE_REQUIREMENTS.md).
 
-Jangan mengklaim aplikasi siap jual atau dipublikasikan sebelum semua hal di atas selesai.
+Jangan mengklaim aplikasi "bebas peringatan Windows" atau siap dipublikasikan secara luas
+sebelum semua hal di atas selesai.
+
+## Pengembang, dukungan, dan pembaruan
+
+- Lisensi: **1 perangkat/1 toko, perpetual** (lihat [TERMS.md](TERMS.md)).
+- Pengembang: **Anif Fakturesa Ravael dan Ibnu Abi Zakariya**.
+- Dukungan: **anipcode@gmail.com** · **+62 821-3338-581** (WhatsApp), best effort.
+- Pembaruan bersifat **manual**: unduh installer versi baru dari pengembang, backup
+  database, lalu jalankan installer. Tidak ada pembaruan otomatis.
+- Kebijakan privasi: [PRIVACY.md](PRIVACY.md). Ketentuan lisensi: [TERMS.md](TERMS.md).
+- Template transaksi: [INVOICE_TEMPLATE.md](INVOICE_TEMPLATE.md); panduan serah
+  terima via WhatsApp: [HANDOVER_WHATSAPP.md](HANDOVER_WHATSAPP.md).
+
+## Sebelum menyerahkan aplikasi
+
+1. ~~Tetapkan nama pengembang~~ → sudah: Anif Fakturesa Ravael dan Ibnu Abi
+   Zakariya (tercantum di installer, `PRIVACY.md`, dan `TERMS.md`).
+2. Code-signing **tidak wajib** untuk penjualan pribadi; pasang langsung di PC
+   pembeli dan tangani blokir Smart App Control saat itu.
+3. Isi **kwitansi** dan serahkan bersama installer.
+4. ~~Sediakan kanal dukungan~~ → sudah: anipcode@gmail.com dan +62 821-3338-581.
+5. Tunjukkan cara **backup** dan simpan salinan di luar perangkat.
+6. Uji installer di PC pembeli (Windows bersih) sebelum transaksi selesai.
+
+Tanpa code-signing, Windows dapat menampilkan peringatan penerbit tidak dikenal
+(SmartScreen) atau memblokir aplikasi (Smart App Control). Panduan penanganannya
+ada di [HANDOVER_WHATSAPP.md](HANDOVER_WHATSAPP.md).

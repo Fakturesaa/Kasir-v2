@@ -75,6 +75,14 @@ void main() {
       await oldDatabase.customStatement(
         'ALTER TABLE admin_accounts DROP COLUMN locked_until',
       );
+      await oldDatabase.customStatement(
+        'DROP INDEX transactions_created_at_idx',
+      );
+      await oldDatabase.customStatement(
+        'DROP INDEX transaction_items_transaction_id_idx',
+      );
+      await oldDatabase.customStatement('DROP INDEX purchases_created_at_idx');
+      await oldDatabase.customStatement('DROP INDEX expenses_created_at_idx');
       await oldDatabase.customStatement('PRAGMA user_version = 12');
       await oldDatabase.close();
       oldDatabaseClosed = true;
@@ -96,6 +104,14 @@ void main() {
       final supplierCredit = await upgradedDatabase
           .select(upgradedDatabase.supplierCredits)
           .getSingle();
+      final performanceIndexes = await upgradedDatabase
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'index' "
+            "AND name IN ('transactions_created_at_idx', "
+            "'transaction_items_transaction_id_idx', "
+            "'purchases_created_at_idx', 'expenses_created_at_idx')",
+          )
+          .get();
 
       expect(products, hasLength(15));
       expect(store.storeName, 'Nama Sebelumnya');
@@ -105,6 +121,15 @@ void main() {
       expect(transaction.transactionNumber, 'POS-OLD-001');
       expect(supplierCredit.amount, 10000);
       expect(supplierCredit.remainingAmount, 10000);
+      expect(
+        performanceIndexes.map((row) => row.read<String>('name')),
+        containsAll([
+          'transactions_created_at_idx',
+          'transaction_items_transaction_id_idx',
+          'purchases_created_at_idx',
+          'expenses_created_at_idx',
+        ]),
+      );
     },
   );
 }
