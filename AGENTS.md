@@ -265,4 +265,44 @@ Jangan diubah tanpa instruksi baru.
 5. Jika nanti dijual ke banyak orang, tinjau ulang code-signing, dokumen, dan
    mekanisme update.
 
+## Update optimasi performa dan kenyamanan — 10 Desember 2026
+
+Status: optimasi kode selesai dan terverifikasi; perubahan **belum di-commit**.
+Tetap di branch `fix/release-audit`; jangan menyentuh file/folder untracked yang
+sudah dilindungi (`skills/`, `_demo_build/`, `_dist/`, dan
+`MASTER_PROMPT_AI_SOFTWARE_COMPANY.md`).
+
+### Perubahan
+
+- Schema 15 menambahkan indeks tanggal transaksi, pembelian, pengeluaran, serta
+  indeks foreign key item transaksi. Migrasi versi lama membuat indeks dengan
+  `IF NOT EXISTS`; generated Drift schema diperbarui.
+- Dashboard hanya memantau transaksi dalam jangkauan grafik (maksimal 12 bulan),
+  item transaksi untuk penjualan hari ini, dan pengeluaran bulan ini; nilai dan
+  cakupan periode angka tidak diubah.
+- Kasir memakai debounce 140 ms untuk ketikan pencarian (input scanner tetap
+  langsung diproses), menyimpan formatter Rupiah untuk dipakai ulang, dan
+  memakai lookup produk berbasis ID untuk hitung/tampilan keranjang.
+- Tes migrasi memeriksa semua indeks performa dibuat saat upgrade.
+
+### Verifikasi sesi ini
+
+- `dart format --output=none --set-exit-if-changed lib test` → bersih.
+- `flutter analyze` → No issues found.
+- `flutter test` → 69 tes lulus.
+- `flutter build windows --release` → sukses; artefak ada di
+  `build\windows\x64\runner\Release\flutter_pos.exe`.
+- `git diff --check` → bersih.
+- Belum ada benchmark FPS/memori pada PC kasir atau dataset historis besar;
+  skor performa akhir harus diperlakukan sebagai penilaian kode/verifikasi,
+  bukan hasil pengukuran hardware.
+- File perubahan kode: `lib/core/database/app_database.dart`,
+  `lib/core/database/app_database.g.dart`,
+  `lib/features/dashboard/presentation/admin_dashboard.dart`,
+  `lib/features/pos/presentation/pos_screen.dart`,
+  `test/database_reset_migration_test.dart`, dan `AGENTS.md`.
+
+Belum ada commit. Jangan mengklaim aplikasi siap rilis; verifikasi distribusi dan
+uji aksesibilitas manual Windows yang tertulis di atas masih berlaku.
+
 

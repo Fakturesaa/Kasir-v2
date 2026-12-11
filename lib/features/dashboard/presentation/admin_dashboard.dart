@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide Column;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +22,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   int selectedIndex = 0;
   String chartPeriod = '7 hari';
 
+  DateTime _chartStart(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    if (chartPeriod == '7 hari') {
+      return today.subtract(const Duration(days: 6));
+    }
+    if (chartPeriod == '8 minggu') {
+      final currentWeek = today.subtract(Duration(days: today.weekday - 1));
+      return currentWeek.subtract(const Duration(days: 49));
+    }
+    final firstMonthOffset = now.year * 12 + now.month - 1 - 11;
+    return DateTime(firstMonthOffset ~/ 12, firstMonthOffset % 12 + 1);
+  }
+
   Widget _managementPage(int index, {required bool showBackButton}) {
     return switch (index) {
       1 => ProductManagementScreen(showBackButton: showBackButton),
@@ -38,6 +52,11 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   @override
   Widget build(BuildContext context) {
     final database = ref.watch(databaseProvider);
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final tomorrow = todayStart.add(const Duration(days: 1));
+    final chartStart = _chartStart(now);
+    final monthStart = DateTime(now.year, now.month);
     final isWide = MediaQuery.of(context).size.width >= 760;
 
     return Scaffold(
@@ -106,18 +125,22 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                         ),
                         const SizedBox(height: 18),
                         StreamBuilder<List<Transaction>>(
-                          stream: database
-                              .select(database.transactions)
-                              .watch(),
+                          stream:
+                              (database.select(database.transactions)..where(
+                                    (row) =>
+                                        row.createdAt.isBiggerOrEqualValue(
+                                          chartStart,
+                                        ) &
+                                        row.createdAt.isSmallerThanValue(
+                                          tomorrow,
+                                        ),
+                                  ))
+                                  .watch(),
                           builder: (_, transactionSnapshot) {
                             final transactions = transactionSnapshot.data ?? [];
-                            final now = DateTime.now();
                             final today = transactions.where((transaction) {
-                              final date = transaction.createdAt;
                               return transaction.status != 'REFUND' &&
-                                  date.year == now.year &&
-                                  date.month == now.month &&
-                                  date.day == now.day;
+                                  !transaction.createdAt.isBefore(todayStart);
                             }).toList();
                             final todayRevenue = today.fold<int>(
                               0,
@@ -152,20 +175,21 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                                       );
                                 }).length;
                                 return StreamBuilder<List<TransactionItem>>(
-                                  stream: database
-                                      .select(database.transactionItems)
-                                      .watch(),
+                                  stream:
+                                      (database.select(
+                                            database.transactionItems,
+                                          )..where(
+                                            (item) => item.transactionId.isIn(
+                                              today.map(
+                                                (transaction) => transaction.id,
+                                              ),
+                                            ),
+                                          ))
+                                          .watch(),
                                   builder: (_, itemSnapshot) {
-                                    final todayIds = today
-                                        .map((transaction) => transaction.id)
-                                        .toSet();
-                                    final todayItems = (itemSnapshot.data ?? [])
-                                        .where(
-                                          (item) => todayIds.contains(
-                                            item.transactionId,
-                                          ),
-                                        )
-                                        .toList();
+                                    final todayItems =
+                                        itemSnapshot.data ??
+                                        const <TransactionItem>[];
                                     final soldUnits = todayItems.fold<int>(
                                       0,
                                       (sum, item) => sum + item.quantity,
@@ -289,9 +313,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                           child: Padding(
                             padding: const EdgeInsets.all(20),
                             child: StreamBuilder<List<Transaction>>(
-                              stream: database
-                                  .select(database.transactions)
-                                  .watch(),
+                              stream:
+                                  (database.select(
+                                        database.transactions,
+                                      )..where(
+                                        (row) =>
+                                            row.createdAt.isBiggerOrEqualValue(
+                                              chartStart,
+                                            ) &
+                                            row.createdAt.isSmallerThanValue(
+                                              tomorrow,
+                                            ),
+                                      ))
+                                      .watch(),
                               builder: (_, snapshot) {
                                 final transactions = snapshot.data ?? [];
                                 final now = DateTime.now();
@@ -456,7 +490,17 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                           ),
                         ),
                         StreamBuilder<List<Expense>>(
-                          stream: database.select(database.expenses).watch(),
+                          stream:
+                              (database.select(database.expenses)..where(
+                                    (row) =>
+                                        row.createdAt.isBiggerOrEqualValue(
+                                          monthStart,
+                                        ) &
+                                        row.createdAt.isSmallerThanValue(
+                                          tomorrow,
+                                        ),
+                                  ))
+                                  .watch(),
                           builder: (_, snapshot) {
                             final now = DateTime.now();
                             final expenses = snapshot.data ?? [];

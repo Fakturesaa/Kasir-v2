@@ -74,6 +74,7 @@ class AdminAccounts extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+@TableIndex(name: 'transactions_created_at_idx', columns: {#createdAt})
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get transactionNumber => text().unique()();
@@ -90,6 +91,10 @@ class Transactions extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+@TableIndex(
+  name: 'transaction_items_transaction_id_idx',
+  columns: {#transactionId},
+)
 class TransactionItems extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get transactionId =>
@@ -142,6 +147,7 @@ class Suppliers extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+@TableIndex(name: 'purchases_created_at_idx', columns: {#createdAt})
 class Purchases extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get purchaseNumber => text().unique()();
@@ -195,6 +201,7 @@ class SupplierCreditApplications extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+@TableIndex(name: 'expenses_created_at_idx', columns: {#createdAt})
 class Expenses extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get category => text()();
@@ -224,7 +231,7 @@ class Expenses extends Table {
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  static const schemaVersionNumber = 14;
+  static const schemaVersionNumber = 15;
 
   AppDatabase() : super(_openConnection());
 
@@ -1409,6 +1416,24 @@ class AppDatabase extends _$AppDatabase {
         if (from < 14) {
           await m.addColumn(adminAccounts, adminAccounts.failedAttempts);
           await m.addColumn(adminAccounts, adminAccounts.lockedUntil);
+        }
+        if (from < 15) {
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS transactions_created_at_idx '
+            'ON transactions (created_at)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS transaction_items_transaction_id_idx '
+            'ON transaction_items (transaction_id)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS purchases_created_at_idx '
+            'ON purchases (created_at)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS expenses_created_at_idx '
+            'ON expenses (created_at)',
+          );
         }
       },
     );

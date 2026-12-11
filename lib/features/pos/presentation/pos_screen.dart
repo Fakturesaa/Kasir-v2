@@ -28,6 +28,7 @@ class PosScreen extends ConsumerStatefulWidget {
 class _PosScreenState extends ConsumerState<PosScreen> {
   final searchController = TextEditingController();
   final searchFocusNode = FocusNode();
+  Timer? _searchDebounce;
   final cart = <int, int>{};
   final customPrices = <int, int>{};
   final itemDiscountPercent = <int, int>{};
@@ -47,27 +48,41 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     searchController.dispose();
     searchFocusNode.dispose();
     super.dispose();
   }
 
-  String formatRupiah(int value) => NumberFormat.currency(
+  static final _rupiahFormatter = NumberFormat.currency(
     locale: 'id_ID',
     symbol: 'Rp ',
     decimalDigits: 0,
-  ).format(value);
+  );
+
+  String formatRupiah(int value) => _rupiahFormatter.format(value);
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 140), () {
+      if (mounted) setState(() => search = value);
+    });
+  }
 
   int cartCount(List<Product> products) =>
       cart.entries.fold(0, (sum, entry) => sum + entry.value);
 
-  int cartTotal(List<Product> products) => cart.entries.fold(0, (sum, entry) {
-    final product = products.firstWhere((item) => item.id == entry.key);
-    final gross = (customPrices[entry.key] ?? product.salePrice) * entry.value;
-    final discount = ((gross * (itemDiscountPercent[entry.key] ?? 0)) / 100)
-        .round();
-    return sum + gross - discount;
-  });
+  int cartTotal(List<Product> products) {
+    final productsById = {for (final product in products) product.id: product};
+    return cart.entries.fold(0, (sum, entry) {
+      final product = productsById[entry.key]!;
+      final gross =
+          (customPrices[entry.key] ?? product.salePrice) * entry.value;
+      final discount = ((gross * (itemDiscountPercent[entry.key] ?? 0)) / 100)
+          .round();
+      return sum + gross - discount;
+    });
+  }
 
   Future<void> _setItemDiscount(Product product) async {
     final authorized = await showDialog<bool>(
@@ -181,6 +196,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   }
 
   Future<void> _scanProductCode(String value) async {
+    _searchDebounce?.cancel();
     final code = value.trim();
     if (code.isEmpty) return;
     final database = ref.read(databaseProvider);
@@ -636,6 +652,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   builder: (context, snapshot) {
                     final products = snapshot.data ?? const <Product>[];
                     currentProducts = products;
+                    final productsById = {
+                      for (final product in products) product.id: product,
+                    };
                     final normalizedSearch = search.trim().toLowerCase();
                     final filtered = products.where((product) {
                       final matchesSearch =
@@ -729,6 +748,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                         ? null
                                         : TextButton.icon(
                                             onPressed: () {
+                                              _searchDebounce?.cancel();
                                               searchController.clear();
                                               setState(() {
                                                 search = '';
@@ -786,7 +806,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     );
 
                     final cartPanel = _CartPanel(
-                      products: products,
+                      productsById: productsById,
                       cart: cart,
                       customPrices: customPrices,
                       itemDiscountPercent: itemDiscountPercent,
@@ -802,9 +822,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                             customPrices.remove(id);
                             itemDiscountPercent.remove(id);
                           } else {
-                            final product = products.firstWhere(
-                              (item) => item.id == id,
-                            );
+                            final product = productsById[id]!;
                             cart[id] = next > product.stock
                                 ? product.stock
                                 : next;
@@ -821,18 +839,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         customPrices.clear();
                         itemDiscountPercent.clear();
                       }),
-                      onCustomPrice: (id) {
-                        final product = products.firstWhere(
-                          (item) => item.id == id,
-                        );
-                        return _setCustomPrice(product);
-                      },
-                      onItemDiscount: (id) {
-                        final product = products.firstWhere(
-                          (item) => item.id == id,
-                        );
-                        return _setItemDiscount(product);
-                      },
+                      onCustomPrice: (id) => _setCustomPrice(productsById[id]!),
+                      onItemDiscount: (id) =>
+                          _setItemDiscount(productsById[id]!),
                       onCheckout: () => checkout(products),
                     );
 
@@ -1450,7 +1459,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final searchField = TextField(
       controller: searchController,
       focusNode: searchFocusNode,
-      onChanged: (value) => setState(() => search = value),
+      onChanged: _onSearchChanged,
       onSubmitted: _scanProductCode,
       decoration: InputDecoration(
         labelText: 'Cari produk',
@@ -1461,6 +1470,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             : IconButton(
                 tooltip: 'Hapus pencarian',
                 onPressed: () {
+                  _searchDebounce?.cancel();
                   searchController.clear();
                   setState(() => search = '');
                 },
@@ -1788,7 +1798,7 @@ class _StockBadge extends StatelessWidget {
 
 class _CartPanel extends StatelessWidget {
   const _CartPanel({
-    required this.products,
+    required this.productsById,
     required this.cart,
     required this.customPrices,
     required this.itemDiscountPercent,
@@ -1804,7 +1814,7 @@ class _CartPanel extends StatelessWidget {
     required this.onItemDiscount,
   });
 
-  final List<Product> products;
+  final Map<int, Product> productsById;
   final Map<int, int> cart;
   final Map<int, int> customPrices;
   final Map<int, int> itemDiscountPercent;
@@ -1819,17 +1829,17 @@ class _CartPanel extends StatelessWidget {
   final Future<void> Function(int) onCustomPrice;
   final Future<void> Function(int) onItemDiscount;
 
-  int get total => cart.entries.fold(0, (sum, entry) {
-    final product = products.firstWhere((item) => item.id == entry.key);
-    final gross = (customPrices[entry.key] ?? product.salePrice) * entry.value;
-    return sum +
-        gross -
-        (gross * (itemDiscountPercent[entry.key] ?? 0) / 100).round();
-  });
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final total = cart.entries.fold(0, (sum, entry) {
+      final product = productsById[entry.key]!;
+      final gross =
+          (customPrices[entry.key] ?? product.salePrice) * entry.value;
+      return sum +
+          gross -
+          (gross * (itemDiscountPercent[entry.key] ?? 0) / 100).round();
+    });
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -1943,9 +1953,7 @@ class _CartPanel extends StatelessWidget {
                     separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (_, index) {
                       final entry = cart.entries.elementAt(index);
-                      final product = products.firstWhere(
-                        (item) => item.id == entry.key,
-                      );
+                      final product = productsById[entry.key]!;
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
